@@ -621,8 +621,8 @@ function bump(a,b,l,q,sh,ch,dx,dz){
  if(ia)kick(a,-ia,l/4.8);if(ib){const lb=-(dx*Math.sin(b.h)+dz*Math.cos(b.h));kick(b,ib,lb/4.8)}}
 function collide(r){
  const cs=r.cars,T=r.T;
- for(let i=0;i<cs.length;i++){const a=cs[i];if(a.inPit)continue;const sh=Math.sin(a.h),ch=Math.cos(a.h);
-  for(let j=i+1;j<cs.length;j++){const b=cs[j];if(b.inPit||(a.remote&&b.remote))continue;const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz>40)continue;
+ for(let i=0;i<cs.length;i++){const a=cs[i];if(a.inPit||a.tow)continue;const sh=Math.sin(a.h),ch=Math.cos(a.h);
+  for(let j=i+1;j<cs.length;j++){const b=cs[j];if(b.inPit||b.tow||(a.remote&&b.remote))continue;const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz>40)continue;
    const l=dx*sh+dz*ch,q=dx*ch-dz*sh,e=Math.sqrt((l/4.8)**2+(q/2.1)**2);
    if(e<1&&e>1e-4){a.ct=b.ct=r.t;const f=(1/e-1)/2+.01,fa=b.remote?2:a.remote?0:1,fb=a.remote?2:b.remote?0:1;a.x-=dx*f*fa;a.z-=dz*f*fa;b.x+=dx*f*fb;b.z+=dz*f*fb;
     bump(a,b,l,q,sh,ch,dx,dz);const dv=Math.abs(a.v-b.v)+Math.abs(Math.sin(a.h-b.h))*Math.min(a.v,b.v);if(r.phase==='race'&&r.t-r.goT>5&&dv>7&&(!a.lc||r.t-a.lc>3)){a.lc=r.t;r.ev.push({k:'hit',a:a.code,b:b.code,s:dv});const hd=Math.min(.07,.012+(dv-7)/260);for(const [c,m] of [[a,l>0?1:.6],[b,l>0?.6:1]]){if(c.remote||c.dnf)continue;c.dmg=Math.min(.97,c.dmg+hd*m*(c.relF||1));c.hitN=(c.hitN||0)+1;if(c.player&&hd*m>.025)msg(r,c.name+' — light damage from contact')}}}}}
@@ -631,12 +631,18 @@ function rank(r){
  for(const c of r.cars){if(c.fin||c.dnf)continue;const cp=Math.floor(c.dist/40);if(cp>c.cp&&cp>=0){c.cp=cp;if(r.cpT[cp]===undefined)r.cpT[cp]=r.t;c.gap=r.t-r.cpT[cp]}}
  r.order=r.cars.slice().sort((a,b)=>(a.fin&&b.fin)?(b.lap-a.lap)||(a.finT-b.finT):a.fin?-1:b.fin?1:(a.dnf-b.dnf)||(b.dist-a.dist));
  r.order.forEach((c,i)=>c.pos=i+1)}
+function towSt(r,c,dt){const T=r.T,N=T.N,w=c.tow;w.t+=dt;c.v=0;c.kx=c.kz=0;
+ if(w.ph==='wait'&&w.t>3.5){w.ph='hook';w.t=0}else if(w.ph==='hook'&&w.t>2.2){w.ph='drag';w.t=0}
+ else if(w.ph==='drag'){const k=Math.min(1,w.t/5.5),e=k*k*(3-2*k),i=((w.i0+Math.round(w.fwd*e/T.ds))%N+N)%N,lat=w.lat0+(w.lat1-w.lat0)*e;
+  c.x=T.x[i]+T.nx[i]*lat;c.z=T.z[i]+T.nz[i]*lat;c.idx=i;c.lat=lat;c.h=w.h0+wrap(T.ang[i]+w.side*.3-w.h0)*e;if(k>=1){w.ph='done';w.t=0}}
+ else if(w.ph==='done'&&w.t>4.5)w.ph='gone'}
 function step(r,dt,pin){
  r.t+=dt;
  if(r.phase==='grid'){r.lightT+=dt;r.lights=Math.min(5,Math.floor(r.lightT/.8));if(r.lightT>4+r.hold){r.phase='race';r.goT=r.t;r.lights=0;msg(r,'Lights out — race start');for(const c of r.cars)c.lapStart=r.t}return}
  if(r.weather==='mixed'){const ld=r.order[0];if(ld&&ld.lap+1>=r.rainLap&&r.w<.8){if(!r.rainMsg){r.rainMsg=1;msg(r,'Race control: rain is falling')}r.w=Math.min(.8,r.w+dt/35)}}
  for(const c of r.cars){
   if(c.remote){c.x+=Math.sin(c.h)*c.v*dt;c.z+=Math.cos(c.h)*c.v*dt;continue}
+  if(c.dnf&&!r.client){if(!c.tow&&c.v<1.5&&r.phase==='race'){const T=r.T,N=T.N,inPitZone=c.s>T.len-320||c.s<250,side=inPitZone?1:(Math.sign(c.lat)||1);c.tow={ph:'wait',t:0,i0:c.idx,lat0:c.lat,side,lat1:side*15.6,fwd:Math.abs(c.lat)>14?0:10,h0:c.h}}if(c.tow){towSt(r,c,dt);continue}}
   const ctl=(c.player&&!c.fin&&!c.inPit&&!c.dnf)?pin(c):ai(r,c,dt);
   const d0=c.dist;phys(r,c,dt,ctl);trackUpd(r,c);pit(r,c,dt);
   if(r.phase==='race'&&!c.fin&&!c.dnf&&c.dist>d0){c.energy=Math.max(0,c.energy-(c.dist-d0)/(r.laps*r.T.len)*(STY[c.style]||STY.norm).drain*(1+(75-c.fit)*.01))}
@@ -891,6 +897,30 @@ function trkMinD(T,x,z){let m=1e9;for(let j=0;j<T.N;j+=2){const dx=x-T.x[j],dz=z
 function boxClear(T,i,lat,hx,hz,need){const a=T.ang[i],fx=Math.sin(a),fz=Math.cos(a),cx=T.x[i]+T.nx[i]*lat,cz=T.z[i]+T.nz[i]*lat;for(let u=-hz;u<=hz+.01;u+=Math.max(1,hz/6))for(let v=-hx;v<=hx+.01;v+=Math.max(1,hx/3)){if(trkMinD(T,cx+fx*u+fz*v,cz+fz*u-fx*v)<need)return false}return true}
 function wallRuns(T,ids,lat,need){const runs=[];let cur=[];const lim=Math.min(need,Math.abs(lat)-.6);for(const i of ids){const ok=trkMinD(T,T.x[i]+T.nx[i]*lat,T.z[i]+T.nz[i]*lat)>=lim;if(ok)cur.push(i);else{if(cur.length>1)runs.push(cur);cur=[]}}if(cur.length>1)runs.push(cur);return runs}
 const seq=(a,b,N)=>{const r=[];for(let i=a;i<=b;i++)r.push(((i%N)+N)%N);return r};
+let TFANS=null;
+function fanPose(dt,cars){const F=TFANS;if(!F)return;F.t+=dt;const o=F.o,t=F.t;
+ if(cars)for(const c of F.cl){let ex=0;for(const k of cars){if(k.fin&&k.v<5)continue;const d=Math.hypot(k.x-c.x,k.z-c.z);if(d<70)ex=Math.max(ex,1-d/70)}c.ex=(c.ex||0)+(ex-(c.ex||0))*Math.min(1,dt*3)}
+ F.fb.forEach((f,k)=>{const ex=Math.max(.15,f.c.ex||0),jump=Math.max(0,Math.sin(t*f.sp+f.ph))*.32*ex*ex,y0=jump,sy=f.h;
+  if(!f.m){o.position.set(f.x,0,f.z);o.rotation.set(0,f.ry,0);o.updateMatrix();f.m=o.matrix.clone()}const tm=F.tm||(F.tm=f.m.clone());
+  const set=(im,x,y,z,rz)=>{o.position.set(x,y,z);o.rotation.set(0,0,rz||0);o.updateMatrix();tm.copy(f.m).multiply(o.matrix);im.setMatrixAt(k,tm)};
+  set(F.leg,0,(.375)*sy+y0,0);set(F.body,0,(1.12)*sy+y0,0);set(F.head,0,(1.68)*sy+y0,0);
+  const wave=Math.sin(t*f.sp*1.3+f.ph)*.35*ex,up=ex>.35?Math.PI*.9:.15;set(F.armL,-.34,(ex>.35?1.62:1.05)*sy+y0,0,-(up+wave));set(F.armR,.34,(ex>.35?1.62:1.05)*sy+y0,0,up-wave)});
+ for(const im of [F.body,F.head,F.armL,F.armR,F.leg])im.instanceMatrix.needsUpdate=true}
+function makeTowTruck(){const g=new THREE.Group(),y=M('#f2b200',{roughness:.5,metalness:.2}),dk=M('#24272e',{roughness:.8}),gl=M('#9fc3e6',{roughness:.2,metalness:.4});
+ const bed=new THREE.Mesh(new THREE.BoxGeometry(2.3,.9,3.8),dk);bed.position.set(0,1.15,-1.2);const cab=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.7,2),y);cab.position.set(0,1.75,1.6);const win=new THREE.Mesh(new THREE.BoxGeometry(2.1,.7,.08),gl);win.position.set(0,2.15,2.62);
+ const boom=new THREE.Mesh(new THREE.BoxGeometry(.35,.35,3.2),y);boom.position.set(0,2.1,-2.2);boom.rotation.x=.45;const hook=new THREE.Mesh(new THREE.BoxGeometry(.12,1.1,.12),dk);hook.position.set(0,1.45,-3.65);
+ const bar=new THREE.Mesh(new THREE.BoxGeometry(1.4,.2,.4),new THREE.MeshBasicMaterial({color:'#ff8a00'}));bar.position.set(0,2.72,1.4);g.add(bed,cab,win,boom,hook,bar);g.userData.bar=bar;
+ const wg=new THREE.CylinderGeometry(.42,.42,.35,12);for(const [x,z] of [[-1.15,1.6],[1.15,1.6],[-1.15,-1.6],[1.15,-1.6]]){const w=new THREE.Mesh(wg,dk);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);g.add(w)}
+ g.traverse(m=>{if(m.isMesh)m.castShadow=true});return g}
+function towDraw(r,dt){if(!RS)return;const wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};RS.tw=RS.tw||{};const T=r.T,N=T.N;
+ r.cars.forEach((c,ci)=>{const w=c.tow;let g=RS.tw[ci];if(!w||w.ph==='gone'){if(g)g.visible=false;return}
+  if(!g){g=RS.tw[ci]=makeTowTruck();scene.add(g)}g.visible=true;g.userData.bar.material.color.set(Math.sin(r.t*12)>0?'#ff8a00':'#5a3000');
+  const i0=w.i0,fw=(i,d)=>((i+Math.round(d/T.ds))%N+N)%N,at=(i,lat)=>[T.x[i]+T.nx[i]*lat,T.z[i]+T.nz[i]*lat];
+  // hitch point: in front of the car, heading toward the side of the track
+  const dx=Math.sin(c.h),dz=Math.cos(c.h),hx=c.x+dx*6.2,hz=c.z+dz*6.2,hh=c.h;
+  if(w.ph==='wait'){const k=Math.min(1,w.t/3.5),e=1-(1-k)*(1-k),i=fw(i0,-45+45*e),[x,z]=at(i,w.side*16.5);g.position.set(x+(hx-x)*e*e,0,z+(hz-z)*e*e);g.rotation.y=k<.8?T.ang[i]:T.ang[i]+wrap(hh-T.ang[i])*(k-.8)/.2}
+  else if(w.ph==='hook'||w.ph==='drag'){g.position.set(hx,0,hz);g.rotation.y=hh}
+  else{const k=Math.min(1,w.t/4.5),i=fw(c.idx,7+k*80),[x,z]=at(i,w.side*16.5),e=Math.min(1,k*3);g.position.set(hx+(x-hx)*e,0,hz+(z-hz)*e);g.rotation.y=hh+wrap(T.ang[i]-hh)*e}})}
 function buildRaceScene(T,ci,w){
  const IN=isIndoor(ci),E0=ENV[ci],E=IN?Object.assign({},E0,{night:0,water:0,sky:'#16191f',gr:'#3b3f46',tr:0,town:0}):E0,s=new THREE.Scene(),N=T.N;
  const sky=new THREE.Color(E.sky);if(w>.3&&!E.night)sky.lerp(new THREE.Color('#7b8794'),.6);
@@ -929,6 +959,16 @@ function buildRaceScene(T,ci,w){
  const stand=(i,side)=>{if(!boxClear(T,i,30*side,6.5,24,13))return;const gs=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(10,9,46),[cm,cm,M('#6b7280'),gm,gm,gm]);b.position.y=4.5;b.castShadow=true;const roof=new THREE.Mesh(new THREE.BoxGeometry(13,.5,48),M('#e9ecef'));roof.position.y=12;gs.add(b,roof);gs.position.set(T.x[i]+T.nx[i]*side*30,0,T.z[i]+T.nz[i]*side*30);gs.rotation.y=T.ang[i];s.add(gs)};
  stand(Math.floor(N*.97),1);stand(Math.floor(N*.03),1);
  let made=0;for(let i=20;i<N-20&&made<5;i+=Math.floor(N/9)){let bi=i;for(let j=i;j<i+N/9&&j<N;j++)if(Math.abs(T.k[j])>Math.abs(T.k[bi]))bi=j;if(Math.abs(T.k[bi])<1/60)continue;const f=(bi+15)%N,d1=Math.hypot(T.x[bi]+T.nx[bi]*30-T.x[f],T.z[bi]+T.nz[bi]*30-T.z[f]),d2=Math.hypot(T.x[bi]-T.nx[bi]*30-T.x[f],T.z[bi]-T.nz[bi]*30-T.z[f]);stand(bi,d1>d2?1:-1);made++}
+ // fans by the barriers
+ TFANS=null;{const fb=[],cl=[],pz=i=>{const sd=i*T.ds;return sd>T.len-330||sd<260},nC=IN?14:22;
+  for(let q=0;q<nC*5&&cl.length<nC;q++){const i=Math.floor(Math.random()*N),side=pz(i)||Math.random()<.6?1:-1,lat=side*22.9;if(!boxClear(T,i,lat,1.4,7,21.2))continue;if(cl.some(c=>Math.abs(c.i-i)<20/T.ds&&c.side===side))continue;cl.push({i,side,x:T.x[i]+T.nx[i]*lat,z:T.z[i]+T.nz[i]*lat})}
+  for(const c of cl){const n=12+Math.floor(Math.random()*12),a=T.ang[c.i],fx=Math.sin(a),fz=Math.cos(a),nx=T.nx[c.i]*c.side,nz=T.nz[c.i]*c.side;for(let k=0;k<n;k++){const u=(Math.random()-.5)*14,v=(Math.random()-.5)*2.6;fb.push({x:c.x+fx*u+nx*v,z:c.z+fz*u+nz*v,ry:Math.atan2(-nx,-nz)+(Math.random()-.5)*.6,ph:Math.random()*6.3,sp:5+Math.random()*4,c,h:.9+Math.random()*.2})}}
+  if(fb.length){const n=fb.length,bodyG=new THREE.BoxGeometry(.55,.75,.32),headG=new THREE.SphereGeometry(.17,8,6),armG=new THREE.BoxGeometry(.12,.62,.12),legG=new THREE.BoxGeometry(.45,.75,.28),
+   mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,n);im.instanceMatrix.setUsage&&im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);s.add(im);return im},
+   body=mk(bodyG,new THREE.MeshStandardMaterial({roughness:.8})),head=mk(headG,new THREE.MeshStandardMaterial({roughness:.7})),armL=mk(armG,new THREE.MeshStandardMaterial({roughness:.8})),armR=mk(armG,armL.material),leg=mk(legG,M('#2d3340',{roughness:.9})),
+   shirts=['#c8102e','#1f4fbf','#f2f2f2','#f2c200','#ff6fb5','#1a1a1a','#2f9e44','#ff7a00','#7b2cbf','#00a3c4'],skins=['#f1c9a5','#d9a37a','#a8714a','#6b4426','#e8b895'];
+   const col=new THREE.Color();fb.forEach((f,k)=>{col.set(shirts[Math.floor(Math.random()*shirts.length)]);body.setColorAt(k,col);armL.setColorAt(k,col);armR.setColorAt(k,col);col.set(skins[Math.floor(Math.random()*skins.length)]);head.setColorAt(k,col)});
+   TFANS={fb,cl,body,head,armL,armR,leg,o:new THREE.Object3D(),t:0};fanPose(0,null)}}
  // trees & buildings
  let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;for(let i=0;i<N;i++){mnx=Math.min(mnx,T.x[i]);mxx=Math.max(mxx,T.x[i]);mnz=Math.min(mnz,T.z[i]);mxz=Math.max(mxz,T.z[i])}
  const far=(x,z,d)=>{for(let i=0;i<N;i+=3){const dx=x-T.x[i],dz=z-T.z[i];if(dx*dx+dz*dz<d*d)return false}return true};
@@ -1149,7 +1189,7 @@ function fxTick(r,dt){if(!scene.fx)fxInit();const X=scene.fx,ev=r.ev;RS.fxN=RS.f
  for(const c of r.cars)if(c.dmg>.45&&!c.inPit&&Math.random()<dt*(c.dmg*14))fxEmit(X.sm,c.x-Math.sin(c.h)*2,.8,c.z-Math.cos(c.h)*2,(Math.random()-.5)*.6,1.2+Math.random()*.6,(Math.random()-.5)*.6,.42,.42,.45,1.4);
  fxStep(X.sp,dt,9.8,1.2);fxStep(X.sm,dt,-.4,.6)}
 function drawRace(dt){
- const r=race,me=RS.me;fxTick(r,dt);
+ const r=race,me=RS.me;fxTick(r,dt);try{towDraw(r,dt);fanPose(dt,r.cars)}catch(e){}
  r.cars.forEach((c,i)=>{const m=RS.meshes[i];m.position.set(c.x,0,c.z);m.rotation.y=c.h;if(c.wob>0){c.wob=Math.max(0,c.wob-dt*1.6);m.rotation.z=Math.sin(r.t*28)*c.wob*.07;m.position.y=Math.abs(Math.sin(r.t*22))*c.wob*.12}else if(m.rotation.z)m.rotation.z=0;for(const w of m.wheels){w.children[0].rotation.x+=c.v*dt/.36;if(w.front)w.rotation.y=-c.steer*.35}if(m.ringM&&m.ringM.userData.c!==c.comp){m.ringM.userData.c=c.comp;m.ringM.color.set(SIM.COMP[c.comp].col)}});
  if(scene.lamps){const on=r.phase==='grid'&&!(RS.intro>0)?r.lights:0;if(scene._ln!==on){scene._ln=on;scene.lamps.forEach(([k,l])=>l.material.color.set(k<on?'#ff2020':'#2a0808'))}}
  if(RS.capT>0){RS.capT-=dt;if(RS.capT<=0)$('#ann').classList.remove('on')}
@@ -3574,6 +3614,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:21,d:'December 19, 2026',t:'Tow trucks and trackside fans',items:['When a car retires on track, a tow truck comes out, hooks it up and drags it off to the side of the track, so it isn’t sitting in the way. You can still see the parked car for the rest of the race.','Fans now stand along the barriers around every circuit, and they jump and wave when the cars come past.']},
 {id:20,d:'December 19, 2026',t:'Calmer steering wheel',items:['The on-screen steering wheel is less sensitive: you need to turn it about twice as far for the same amount of steering, small movements only nudge the car, and the steering eases in instead of snapping.']},
 {id:19,d:'December 19, 2026',t:'Reels with sound, earlier junior retirements',items:['Reels now have sound: engines that rise and fall with each car’s speed, crowd noise, and a cheer when the overtake happens. Tap the speaker button to mute.','In F2 and FDL, drivers no longer retire at 19. At 20 some might, at 21 there’s a good chance, and 22-year-olds almost always call it a day after the season, unless they’re good enough for an FRL seat.']},
 {id:18,d:'December 19, 2026',t:'Save codes for every mode',items:['Manager and League Owner saves can now be moved with a save code too. In Saves, tap Copy save code, then paste it under Import a save code on another device or on the game’s website.']},
