@@ -130,6 +130,11 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <div class="wrap"><div class="tabs" id="stTabs"></div><div id="stBody"></div></div>
 </section>
 
+<section id="s-daily" class="screen page">
+<div class="bar"><button class="back" data-go="menu">Back</button><h2>Daily Challenge</h2></div>
+<div class="wrap" id="dlyB"></div>
+</section>
+
 <section id="s-set" class="screen page">
 <div class="bar"><button class="back" data-go="menu">Back</button><h2>Settings</h2></div>
 <style>
@@ -700,10 +705,10 @@ ${H.b?`<path d="${H.b}" fill="${a.h}"/>`:''}${hb?`<path d="${hb}" fill="${a.h}"/
 function face(code){const d=DRV[code];return d?faceAv(d.av,d.team):faceAv(null,null,(P[code]||[code])[0])}
 
 // ===================== MENU =====================
-const MENU=[['career','Career Mode'],['manager','Manager Mode'],['owner','League Owner'],['play','Play Now'],['dp','Dream Paddock'],['multi','Multiplayer'],['create','Create'],['hist','Historical Championships'],['db','Driver & Team Database'],['stats','Statistics & Records'],['set','Settings']];
+const MENU=[['daily','Daily Challenge'],['career','Career Mode'],['manager','Manager Mode'],['owner','League Owner'],['play','Play Now'],['dp','Dream Paddock'],['multi','Multiplayer'],['create','Create'],['hist','Historical Championships'],['db','Driver & Team Database'],['stats','Statistics & Records'],['set','Settings']];
 $('#menuList').innerHTML=MENU.map(([id,t,d])=>`<button class="mi" data-m="${id}">${esc(t)}${d?'<small>In development</small>':''}</button>`).join('');
 $('#menuList').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
- if(m==='play'){buildPlay();go('play')}else if(m==='db'){go('db')}else if(m==='hist'){go('hist')}else if(m==='stats'){go('stats')}else if(m==='set'){go('set')}else if(m==='career'||m==='manager'||m==='owner'){openCareer()}else if(m==='multi'){openMP()}else if(m==='online'){openOnline()}else if(m==='create'){openCreate()}else if(m==='dp'){openDP()}else showDev(m)});
+ if(m==='daily'){openDaily()}else if(m==='play'){buildPlay();go('play')}else if(m==='db'){go('db')}else if(m==='hist'){go('hist')}else if(m==='stats'){go('stats')}else if(m==='set'){go('set')}else if(m==='career'||m==='manager'||m==='owner'){openCareer()}else if(m==='multi'){openMP()}else if(m==='online'){openOnline()}else if(m==='create'){openCreate()}else if(m==='dp'){openDP()}else showDev(m)});
 $('#news').innerHTML=[
  ['Champion','Liam O’Connor carries #1 into 2016 after a five-win 2015 title.'],
  ['Constructors','Speed Demon Racing are back-to-back constructors’ champions (2014, 2015).'],
@@ -1024,7 +1029,7 @@ function startRace(cfg){
  RS={meshes:race.cars.map(c=>{const m=makeCar(c.team,c.label||c.tag,c.code,c.helm,c.helm2);scene.add(m);return m}),me:race.cars.find(c=>cfg.follow?c.code===cfg.follow:c.player),msgN:0,rcT:0,hudT:0,cfg};
  buildHud();$('#tower').classList.toggle('min',innerWidth<700||innerHeight<500);camMode=0;paused=false;$('#pause').classList.remove('on');
  document.body.classList.toggle('touch',isTouch()&&!cfg.spectate);document.body.classList.toggle('mgrw',!!cfg.mgr);$('#mctl').innerHTML='';document.body.classList.toggle('wheel',isTouch()&&!cfg.spectate&&!cfg.mp&&S.ctl==='wheel');WHEEL.a=0;WHEEL.s=0;$('#touch').classList.toggle('on',isTouch()&&!cfg.spectate);$('#bSw').style.display=cfg.spectate?'':'none';$('#bQ').style.display='none';
- const car=!!cfg.career;$('#pEnd').style.display=car?'':'none';$('#pEnd').textContent=cfg.mode==='race'?'Simulate to the finish':cfg.qref?'End qualifying (keep best time)':'End session';$('#pRestart').style.display=car?'none':'';$('#pQuit').style.display=car?'none':'';$('#bBox').style.display=cfg.mode==='prac'||cfg.mode==='quali'?'none':'';
+ const car=!!cfg.career;$('#pEnd').style.display=car?'':'none';$('#pEnd').textContent=cfg.mode==='race'?'Simulate to the finish':cfg.daily?'End try (keep best lap)':cfg.qref?'End qualifying (keep best time)':'End session';$('#pRestart').style.display=car?'none':'';$('#pQuit').style.display=car?'none':'';$('#bBox').style.display=cfg.mode==='prac'||cfg.mode==='quali'?'none':'';
  RS.p2=cfg.mp?race.cars.find(c=>c.code===cfg.mp[1].drv):null;
  if(cfg.mp){cam2=new THREE.PerspectiveCamera(62,1,.1,3000);MPS.forEach(x=>{x.ks=0;x.prev=[]})}
  const mpm=!!cfg.mp,tch=mpm&&cfg.mp.some(p=>p.sch.startsWith('touch'));
@@ -1069,7 +1074,7 @@ function hud(){
  const T=r.T,mm=RS.mm,cs=$('#mini').querySelectorAll('circle');r.cars.forEach((c,i)=>{cs[i].setAttribute('cx',((c.x-mm.cx)/mm.sz*100+50).toFixed(1));cs[i].setAttribute('cy',((c.z-mm.cz)/mm.sz*100+50).toFixed(1))});
  if(r.msgs.length>RS.msgN){RS.msgN=r.msgs.length;const rc=$('#rc'),mt=r.msgs[r.msgs.length-1].text;rc.textContent=mt;rc.style.borderLeftColor=/^Pit/.test(mt)?'#5ec8ff':/^Fastest/.test(mt)?'#c58cff':/^Retire/.test(mt)?'#ff2b3f':/Chequered/.test(mt)?'#ffffff':'#ffc72e';rc.style.display='block';RS.rcT=4}
  const L=$('#lights');if(r.phase==='grid'){[...L.children].forEach((e,i)=>e.classList.toggle('on',i<r.lights))}else L.style.display='none';
- if(RS.cfg.qref)qHud(r,me);else radioTick(r,me);if(RS.cfg.mgr)mgrHud(r);try{lapTick(r,me)}catch(e){}}
+ if(RS.cfg.qref){qHud(r,me);if(RS.cfg.daily)dHud(me)}else radioTick(r,me);if(RS.cfg.mgr)mgrHud(r);try{lapTick(r,me)}catch(e){}}
 function mgrHud(r){const box=$('#mctl'),mine=r.cars.filter(c=>c.team===RS.cfg.hl);if(!box.children.length){box.innerHTML=mine.map(c=>`<div class="mc" data-c="${esc(c.code)}"><b></b><div class="eb"><i></i></div><div class="sb">${[['agg','Aggressive'],['norm','Normal'],['chill','Chill']].map(([k,t])=>`<button data-sty="${k}">${t}</button>`).join('')}</div></div>`).join('');box.onclick=e=>{const b=e.target.closest('[data-sty]');if(!b||!race)return;const c=race.cars.find(x=>x.code===b.closest('.mc').dataset.c);if(c&&!c.fin&&!c.dnf){SIM.setStyle(c,b.dataset.sty);mgrHud(race)}}}
  mine.forEach(c=>{const el=box.querySelector(`[data-c="${CSS.escape(c.code)}"]`);if(!el)return;const e=Math.max(0,c.energy);el.querySelector('b').textContent=`P${c.pos} ${c.name} · energy ${Math.round(e*100)}%${c.dnf?' · out':e<=0?' · exhausted':''}`;const bar=el.querySelector('.eb i');bar.style.width=(e*100)+'%';bar.style.background=e>.4?'#31d07c':e>.15?'#ffc72e':'#ff2b3f';el.querySelectorAll('[data-sty]').forEach(b=>b.classList.toggle('on',b.dataset.sty===c.style))})}
 function radio(t,ok){const el=$('#radio');if(!el)return;$('#radioT').textContent=t;el.style.borderLeftColor=ok===false?'#ff8a3d':'#31d07c';el.classList.add('on');RS.radT=Date.now()+5500}
@@ -1269,6 +1274,54 @@ function showResults(){
  go('res')}
 $('#resAgain').onclick=()=>startRace(lastCfg);
 $('#resMenu').onclick=()=>{const cb=RS&&(RS.cfg.career||RS.cfg.dp||RS.cfg.own)&&RS.cfg.onDone,res=RS&&RS.result;disposeRace();if(cb)cb(res);else go('menu')};
+// ===================== DAILY CHALLENGE =====================
+const DLY_LINK='https://claude.ai/artifact/3h7bHA1PW5t2SqRmEAPBHX';
+function dlyDate(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}}
+function dlyNum(ds){return Math.round((Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10))-Date.UTC(2026,11,19))/864e5)+1}
+function dlyRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function dlyWith(rng,fn){const mr=Math.random;Math.random=rng;try{return fn()}finally{Math.random=mr}}
+let DLY=null;
+function dlyToday(){const ds=dlyDate();if(DLY&&DLY.ds===ds)return DLY;const R=dlyRng('frl-daily-'+ds),num=dlyNum(ds);
+ const circ=Math.floor(R()*10),x=R(),ser=x<.6?'FRL':x<.85?'F2':'FDL',ents=serEnts(ser),e=ents[Math.floor(R()*ents.length)],wx=isIndoor(circ)?'dry':R()<.3?'wet':'dry';
+ const T=SIM.buildTrack(TRK[circ],TLEN[circ]),base=Object.assign({},e,{comp:wx==='wet'?'W':'S',perf:e.perf*ovrF(e)}),lap=d=>dlyWith(dlyRng('lap-'+ds+d),()=>SIM.soloLap(T,base,wx,d));
+ let g=Math.min(lap('x'),lap('u')),s=lap('h'),b=lap('n')*1.01;s=Math.max(s,g+.35);b=Math.max(b,s+.45);
+ DLY={ds,num,circ,ser,e,wx,med:[g,s,b]};return DLY}
+function dlyStore(){try{return JSON.parse(localStorage.getItem('frl-daily')||'{}')}catch(e){return {}}}
+function dlySave(o){try{localStorage.setItem('frl-daily',JSON.stringify(o))}catch(e){}}
+function dlyMedal(t,m){return !isFinite(t)?-1:t<=m[0]?0:t<=m[1]?1:t<=m[2]?2:3}
+const DMED=[['🥇','Gold','#ffc72e'],['🥈','Silver','#c9d1dc'],['🥉','Bronze','#d4894a'],['🏁','Finished','#9ba3b2']];
+function dlyStreak(st){let n=0,d=new Date(Date.UTC(+DLY.ds.slice(0,4),+DLY.ds.slice(5,7)-1,+DLY.ds.slice(8,10)));if(!st.h||!st.h[DLY.ds])d.setUTCDate(d.getUTCDate()-1);
+ while(st.h&&st.h[d.toISOString().slice(0,10)]){n++;d.setUTCDate(d.getUTCDate()-1)}return n}
+function dlyShareText(){const D=dlyToday(),st=dlyStore(),me=st.h&&st.h[D.ds];if(!me)return '';const m=dlyMedal(me.b,D.med),ci=CIRC[D.circ];
+ const link=/github\.io$/.test(location.hostname)?location.origin+location.pathname:DLY_LINK;
+ return `FRL Daily #${D.num} ${DMED[m][0]}\n${ci[0]} · ${D.e.name} · ${D.wx==='wet'?'Wet 🌧️':'Dry ☀️'}\n⏱ ${SIM.fmt(me.b)} (${me.n} ${me.n===1?'try':'tries'})\n${link}`}
+function openDaily(msg){const D=dlyToday(),st=dlyStore(),me=(st.h&&st.h[D.ds])||null,ci=CIRC[D.circ],m=me?dlyMedal(me.b,D.med):-1,sk=dlyStreak(st),SN={FRL:'Formula Racing League',F2:'F2',FDL:'FDL'};
+ const left=(()=>{try{const now=new Date(),la=new Date(now.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})),mid=new Date(la);mid.setHours(24,0,0,0);const h=Math.floor((mid-la)/36e5),mn=Math.floor((mid-la)%36e5/6e4);return `${h}h ${mn}m`}catch(e){return ''}})();
+ $('#dlyB').innerHTML=`${msg?`<div class="card" style="margin-bottom:12px;border-color:${DMED[msg.m<0?3:msg.m][2]}"><h3 style="margin:0 0 4px">${msg.m<0?'No lap time set':esc(DMED[msg.m][0]+' '+DMED[msg.m][1])}</h3><p style="margin:0">${msg.m<0?'Complete a full flying lap to set a time.':`Your best lap: <b>${SIM.fmt(msg.t)}</b>${msg.pb?' · <b style="color:var(--ok,#31d07c)">New personal best!</b>':''}`}</p></div>`:''}
+ <div class="grid2"><div class="card"><p class="muted" style="margin:0">Daily Challenge #${D.num} · ${esc(D.ds)}</p>
+ <h3 style="margin:4px 0;display:flex;align-items:center;gap:8px">${flagImg(D.circ)}${esc(ci[0])}</h3><p class="muted" style="margin:0 0 10px">${esc(ci[1])} · ${D.wx==='wet'?'Wet 🌧️':'Dry ☀️'}${isIndoor(D.circ)?' · indoor':''}</p>
+ <div style="display:flex;align-items:center;gap:12px;margin:8px 0">${portraitOf(D.e.code,D.e.team,D.e.name)}<div><b>${esc(D.e.name)}</b><br><span class="muted">${esc(TEAMS[D.e.team]?TEAMS[D.e.team].n:'')} · ${esc(SN[D.ser])}</span></div></div>
+ <p style="margin:8px 0">Everyone gets the same track, driver, car and weather today. You get 3 flying laps per try; your best lap counts. Try as many times as you like.</p>
+ <div class="btns"><button class="btn" id="dlyGo">${me?'Try again':'Start challenge'}</button>${me?'<button class="btn sec" id="dlyShare">Share my time</button>':''}</div><p class="muted" id="dlyMsg" style="margin:6px 0 0"></p>
+ <p class="muted" style="margin:8px 0 0">New challenge in ${esc(left)}</p></div>
+ <div class="card"><h3>Medal times</h3>${D.med.map((t,i)=>`<p style="margin:4px 0;display:flex;justify-content:space-between"><span>${DMED[i][0]} ${DMED[i][1]}</span><b>${SIM.fmt(t)}</b></p>`).join('')}
+ <h3 style="margin-top:14px">Your day</h3>${me?`<p style="margin:4px 0">Best lap: <b>${SIM.fmt(me.b)}</b> ${DMED[m][0]}</p><p class="muted" style="margin:4px 0">${me.n} ${me.n===1?'try':'tries'}</p>`:'<p class="muted">No time yet today.</p>'}
+ <p style="margin:4px 0">Streak: <b>${sk} day${sk===1?'':'s'}</b> 🔥</p>
+ ${(()=>{const past=Object.entries(st.h||{}).filter(([d])=>d!==D.ds).sort((a,b)=>b[0]<a[0]?-1:1).slice(0,5);return past.length?`<h3 style="margin-top:14px">Recent days</h3>${past.map(([d,x])=>`<p class="muted" style="margin:2px 0">#${dlyNum(d)} · ${esc(CIRC[x.c]?CIRC[x.c][0]:'')} · ${SIM.fmt(x.b)} ${x.m!=null&&x.m>=0?DMED[x.m][0]:''}</p>`).join('')}`:''})()}</div></div>`;
+ $('#dlyGo').onclick=dlyStart;const sb=$('#dlyShare');if(sb)sb.onclick=async()=>{const t=dlyShareText(),M=$('#dlyMsg');try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(t);M.textContent='Copied! Paste it in your group chat.'}catch(e){M.innerHTML=`Copy this:<br><textarea readonly style="width:100%;height:96px">${esc(t)}</textarea>`}};
+ go('daily')}
+function dlyStart(){const D=dlyToday(),st=dlyStore(),me=st.h&&st.h[D.ds],ref=D.med.map((t,i)=>({tag:DMED[i][0],team:D.e.team,t}));
+ if(me)ref.push({tag:'PB',team:D.e.team,t:me.b});ref.sort((a,b)=>a.t-b.t);
+ const e=Object.assign({},D.e,{player:true,comp:D.wx==='wet'?'W':'S'});
+ startRace({career:1,daily:1,mode:'quali',qref:ref,circ:D.circ,laps:3,wx:D.wx,diff:'n',sc:'C',entries:[e],onDone:dlyDone})}
+function dlyDone(res){const D=dlyToday(),st=dlyStore();st.h=st.h||{};const cur=st.h[D.ds]||{b:Infinity,n:0,c:D.circ},t=res&&isFinite(res.best)?res.best:Infinity,pb=isFinite(t)&&t<cur.b;
+ cur.n++;if(pb)cur.b=t;cur.c=D.circ;cur.m=dlyMedal(cur.b,D.med);if(isFinite(cur.b))st.h[D.ds]=cur;else if(st.h[D.ds])st.h[D.ds]=cur;dlySave(st);
+ openDaily({m:dlyMedal(t,D.med),t,pb:pb&&cur.n>1})}
+function dHud(me){const D=DLY;if(!D)return;const has=isFinite(me.best),m=has?dlyMedal(me.best,D.med):-1,st=$('#rstat'),L=$('#lapc');
+ L.textContent=L.textContent.replace('QUALIFYING','DAILY #'+D.num);st.textContent=m<0?'NO TIME':m<3?DMED[m][1].toUpperCase():'NO MEDAL';st.style.background=m<0?'#9ba3b2':DMED[m][2];
+ const nx=has&&m>0?Math.min(m,3)-1:-1;$('#gaps').innerHTML=has?`<b>Best ${SIM.fmt(me.best)}</b><br>${m===0?`Gold by ${(D.med[0]-me.best).toFixed(3)}s`:`${(me.best-D.med[nx]).toFixed(3)}s off ${DMED[nx][1].toLowerCase()}`}`:`Gold ${SIM.fmt(D.med[0])}`}
+
 // ===================== CAREER =====================
 const POT={LO:94,JA:91,ES:90,ER:86,OH:90,LD:84,LM:89,EM:88,YN:85,DD:82,JP:78,TK:90,DM:77,MO:85,EW:78,MN:84};
 const SER={FRL:{n:'Formula Racing League',k:'FRL',teams:TORDER,scale:1},F2:{n:'F2',k:'F2',teams:['PHX','GRD','APX','HOR','NOV'],scale:.9},FDL:{n:'FDL',k:'FDL',teams:['PHJ','GRA','APJ','HOJ','NOJ'],scale:.84}};
@@ -3615,6 +3668,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:23,d:'December 19, 2026',t:'Daily Challenge',items:['New in the menu: a Daily Challenge. Every day everyone gets the same track, driver, car and weather. Set your best lap in 3 flying laps, as many tries as you like.','Beat the gold, silver and bronze times, keep your streak going, and tap Share my time to post your result in the group chat.','A new challenge starts at midnight Pacific time.']},
 {id:22,d:'December 19, 2026',t:'Packed trackside crowds',items:['Many more fans line the barriers now: thousands of them, several rows deep. Phones on Performance graphics get a slightly smaller crowd to keep the race smooth.']},
 {id:21,d:'December 19, 2026',t:'Tow trucks and trackside fans',items:['When a car retires on track, a tow truck comes out, hooks it up and drags it off to the side of the track, so it isn’t sitting in the way. You can still see the parked car for the rest of the race.','Fans now stand along the barriers around every circuit, and they jump and wave when the cars come past.']},
 {id:20,d:'December 19, 2026',t:'Calmer steering wheel',items:['The on-screen steering wheel is less sensitive: you need to turn it about twice as far for the same amount of steering, small movements only nudge the car, and the steering eases in instead of snapping.']},
