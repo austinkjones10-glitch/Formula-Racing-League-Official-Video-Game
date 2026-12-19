@@ -1412,12 +1412,13 @@ function seasonCore(cb){const y=CS.season,rec={y},tw={};
  const gains=[];for(const d of Object.values(CS.drv)){if(d.ser==='RET')continue;d.age++;const g0=d.r[0];develop(d);if((d.ser==='FRL'||d.ser==='F2')&&!d.player)gains.push([d,d.r[0]-g0]);
   if(CS.mode==='mgr'&&d.team===CS.my&&d.age<28&&d.r[0]<d.pot){const ex=CS.fac.sim*.3+(d.age<=22?CS.fac.aca*.3:0);for(let k=0;k<8;k++)d.r[k]=clamp(d.r[k]+ex,30,99)}}
  winterNews(gains);
- const moves=[];
+ const moves=[],mqF=Math.min(...seriesDrivers('FRL').map(qual)),jrTop=new Set(Object.values(CS.drv).filter(d=>!d.player&&(d.ser==='F2'||(d.ser==='FA'&&d.fs!=='FRL'))&&qual(d)>=mqF-2).sort((a,b)=>qual(b)-qual(a)).slice(0,3).map(d=>d.id));
  for(const d of Object.values(CS.drv)){if(d.player||d.ser==='RET')continue;
   const jr=d.ser==='F2'||d.ser==='FDL'||(d.ser==='FA'&&d.fs!=='FRL');
-  if((d.ser==='F2'&&d.age>=27)||(d.ser==='FDL'&&d.age>=22)){retire(d,`${d.n} steps away from racing at ${d.age} to move on with life`,moves);continue}
-  if(jr&&d.age>=20){let pr=.12+(d.age-20)*.1;if(val(d)>=70)pr*=.4;else if(val(d)>=64)pr*=.7;if(d.lp&&d.lp<=3&&d.ls!=='FRL')pr*=.6;if(d.ser==='FA')pr+=.25;
-   if(Math.random()<Math.min(.9,pr)){retire(d,pick([`${d.n} (${d.age}) steps away from racing to move on with life`,`${d.n}, ${d.age}, calls time on a junior career that never reached the top`,`${d.n} (${d.age}) leaves the league to start a life outside racing`]),moves);continue}}
+  if((d.ser==='F2'&&d.age>=27)||(d.ser==='FDL'&&d.age>=24)){retire(d,`${d.n} steps away from racing at ${d.age} to move on with life`,moves);continue}
+  const sa=d.age-1,frlReady=jrTop.has(d.id);
+  if(jr&&sa>=20&&!frlReady){let pr=sa===20?.25:sa===21?.55:.93;if(sa<22){if(d.lp&&d.lp<=3&&d.ls!=='FRL')pr*=sa===20?.6:.8;if(d.ser==='FA')pr+=.15}
+   if(Math.random()<Math.min(.96,pr)){retire(d,pick([`${d.n} (${d.age}) steps away from racing to move on with life`,`${d.n}, ${d.age}, calls time on a junior career that never reached the top`,`${d.n} (${d.age}) leaves the league to start a life outside racing`]),moves);continue}}
   const star=d.ser==='FA'&&qual(d)>=Math.min(...seriesDrivers('FRL').map(qual))-2;
   if(d.ser==='FA'&&!star&&d.fa>=1&&Math.random()<(d.fa>=2?.95:.75)){retire(d,`${d.n} retires after ${d.fa>=2?'two seasons':'a full season'} without a seat`,moves);continue}
   if(d.ser==='FRL'||d.ser==='FA'){let pr=d.age>=34?.12+(d.age-34)*.18:0;if(d.ser==='FA'&&!star)pr+=(d.age>=31?.35:0);if(Math.random()<pr)retire(d,`${d.n} announces retirement at ${d.age}`,moves)}}
@@ -2084,17 +2085,36 @@ function reelList(){const L=[],y=CS.season;
   if(s==='FRL'){const b=simClip(ci,[fin[2][0],fin[3]?fin[3][0]:fin[1][0]],'battle',seed+7);b.sim={ci,ids:[fin[2][0],fin[3]?fin[3][0]:fin[1][0]],kind:'battle',seed:seed+7};b.title=`Wheel-to-wheel: ${nmC(fin[2][0])} holds off ${nmC(fin[3]?fin[3][0]:fin[1][0])} for the podium`;b.ser=s;b.y=y;b.r=r;b.by='DC';L.push(b)}}
  return L.sort((a,b)=>(b.y-a.y)||(b.r-a.r)||(b.real-a.real))}
 let REEL=null;
+const RA={C:null,on:localStorage.getItem('frl-rsnd')!=='0'};
+function raStart(){if(RA.C)return;try{const C=new (window.AudioContext||window.webkitAudioContext)(),M=C.createGain();M.gain.value=RA.on?1:0;M.connect(C.destination);
+ const nb=C.createBuffer(1,C.sampleRate*2,C.sampleRate),dd=nb.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;
+ const ns=C.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=C.createBiquadFilter();nf.type='bandpass';nf.frequency.value=650;nf.Q.value=.5;const ng=C.createGain();ng.gain.value=.03;ns.connect(nf);nf.connect(ng);ng.connect(M);ns.start();
+ const cars=[0,1,2,3].map(()=>{const o=C.createOscillator(),o2=C.createOscillator(),f=C.createBiquadFilter(),g=C.createGain();o.type='sawtooth';o2.type='square';o2.detune.value=-1200;f.type='lowpass';f.frequency.value=1000;g.gain.value=0;o.connect(f);o2.connect(f);f.connect(g);let p=null;if(C.createStereoPanner){p=C.createStereoPanner();g.connect(p);p.connect(M)}else g.connect(M);o.start();o2.start();return {o,o2,f,g,p}});
+ Object.assign(RA,{C,M,nb,cars,cur:null,ord:null,lt:0});if(C.resume)C.resume()}catch(e){RA.C=null}}
+function raStop(){if(RA.C){try{RA.C.close()}catch(e){}RA.C=null}}
+function raMute(on){RA.on=on;try{localStorage.setItem('frl-rsnd',on?'1':'0')}catch(e){}if(RA.C){if(on&&RA.C.resume)RA.C.resume();RA.M.gain.setTargetAtTime(on?1:0,RA.C.currentTime,.03)}}
+function raCheer(){const C=RA.C;if(!C)return;const t=C.currentTime,s=C.createBufferSource();s.buffer=RA.nb;s.loop=true;const f=C.createBiquadFilter();f.type='bandpass';f.Q.value=.7;f.frequency.setValueAtTime(450,t);f.frequency.linearRampToValueAtTime(1300,t+.7);const g=C.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.3);g.gain.exponentialRampToValueAtTime(.001,t+2.4);s.connect(f);f.connect(g);g.connect(RA.M);s.start(t);s.stop(t+2.5)}
+function raTick(c,t){const C=RA.C;if(!C||!c||!c.f||c.f.length<2)return;const nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,hold=tt>nf-1,now=C.currentTime;
+ const pos=(k,x)=>{const i=Math.max(0,Math.min(nf-1.001,x)),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)];return [A[k*3]+(B[k*3]-A[k*3])*fr,A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr]};
+ const fk=c.fc||0,F=pos(fk,tt),Fh=c.f[Math.min(nf-1,Math.floor(tt))][fk*3+2],ang=Math.PI+Fh,co=Math.cos(ang),si=Math.sin(ang);
+ RA.cars.forEach((u,k)=>{if(k>=c.cars.length||hold){u.g.gain.setTargetAtTime(0,now,.12);return}
+  const p=pos(k,tt),q=pos(k,tt-1),v=Math.hypot(p[0]-q[0],p[1]-q[1])*10,dx=p[0]-F[0],dz=p[1]-F[1],dist=Math.hypot(dx,dz),sx=dx*co-dz*si,fq=52+Math.min(95,v)*2.3+k*3;
+  u.o.frequency.setTargetAtTime(fq,now,.06);u.o2.frequency.setTargetAtTime(fq,now,.06);u.f.frequency.setTargetAtTime(500+Math.min(95,v)*14,now,.08);
+  u.g.gain.setTargetAtTime((k===fk?.05:.045)*Math.max(0,1-dist/70),now,.08);if(u.p)u.p.pan.setTargetAtTime(Math.max(-1,Math.min(1,sx/18)),now,.08)});
+ if(RA.cur!==c||tt<RA.lt){RA.cur=c;RA.ord=null}RA.lt=tt;
+ if(c.cars.length>1&&!hold){const T=trkOf(c.circ),near=pt=>{let bi=0,bd=1e18;for(let j=0;j<T.N;j+=2){const d=(T.x[j]-pt[0])**2+(T.z[j]-pt[1])**2;if(d<bd){bd=d;bi=j}}return bi},ia=near(pos(0,tt)),ib=near(pos(1,tt)),df=((ia-ib)%T.N+T.N+T.N/2)%T.N-T.N/2,o=df>0?1:df<0?-1:RA.ord;
+  if(RA.ord!=null&&o!==RA.ord&&Math.abs(df)<T.N/4)raCheer();RA.ord=o}}
 const rkey=c=>c.sim?`S${c.sim.seed}-${c.sim.kind}`:`R${c.y}-${c.r}-${c.title}`;
 function savedReels(){return (soc().lr||[]).slice().reverse().map(x=>{if(!x.sim)return x;if(!x.sim.ids.every(id=>CS.drv[id]))return null;return Object.assign(simClip(x.sim.ci,x.sim.ids,x.sim.kind,x.sim.seed),{sim:x.sim,title:x.title,by:x.by,ser:x.ser,y:x.y,r:x.r,lk:x.lk})}).filter(Boolean)}
 function reelSave(c,on){const S=soc(),k=rkey(c);S.lr=(S.lr||[]).filter(x=>rkey(x)!==k);if(on){S.lr.push(c.sim?{sim:c.sim,title:c.title,by:c.by,ser:c.ser,y:c.y,r:c.r,circ:c.circ,lk:c.lk}:Object.assign({},c));if(S.lr.length>25)S.lr.shift()}csave()}
 function openReels(L0){const L=L0||reelList(),m=$('#reelM'),sv=new Set((soc().lr||[]).map(rkey));
- m.innerHTML=`<button class="rclose" id="reelX" aria-label="Close reels">✕</button><div class="rsc" id="reelS">${L.map((c,i)=>`<div class="rit" data-ri="${i}"><canvas></canvas><div class="rtop">${c.real?'<b style="color:#ff2b3f">● RACE FOOTAGE</b>':'<b style="color:#5ec8ff">◆ SIMULATED HIGHLIGHT</b>'} · ${esc(sName(c.ser||'FRL'))} · ${esc(CIRC[c.circ][0])} ${c.y||''}</div><div class="rbot"><b>${esc(hnd(c.by))}</b><p>${esc(c.title||'')}</p></div><button class="rlk${sv.has(rkey(c))?' on':''}" data-rl="${i}" aria-label="Like and save">♥<br><small>${fmtN(c.lk||(c.lk=2000+Math.round(Math.random()*40000)))}</small></button></div>`).join('')||`<div class="rit"><div class="rbot"><p>${L0?'No liked reels yet.':'No highlights yet. Race a round first.'}</p></div></div>`}</div>`;
- m.classList.add('on');REEL={L,act:0,t:0,run:true};
+ m.innerHTML=`<button class="rclose" id="reelX" aria-label="Close reels">✕</button><button class="rclose" id="reelSnd" style="top:max(62px,calc(env(safe-area-inset-top) + 52px));font-size:18px" aria-label="${RA.on?'Mute':'Unmute'}">${RA.on?'🔊':'🔇'}</button><div class="rsc" id="reelS">${L.map((c,i)=>`<div class="rit" data-ri="${i}"><canvas></canvas><div class="rtop">${c.real?'<b style="color:#ff2b3f">● RACE FOOTAGE</b>':'<b style="color:#5ec8ff">◆ SIMULATED HIGHLIGHT</b>'} · ${esc(sName(c.ser||'FRL'))} · ${esc(CIRC[c.circ][0])} ${c.y||''}</div><div class="rbot"><b>${esc(hnd(c.by))}</b><p>${esc(c.title||'')}</p></div><button class="rlk${sv.has(rkey(c))?' on':''}" data-rl="${i}" aria-label="Like and save">♥<br><small>${fmtN(c.lk||(c.lk=2000+Math.round(Math.random()*40000)))}</small></button></div>`).join('')||`<div class="rit"><div class="rbot"><p>${L0?'No liked reels yet.':'No highlights yet. Race a round first.'}</p></div></div>`}</div>`;
+ m.classList.add('on');REEL={L,act:0,t:0,run:true};raStart();$('#reelSnd').onclick=e=>{e.stopPropagation();raMute(!RA.on);const b=$('#reelSnd');b.textContent=RA.on?'🔊':'🔇';b.setAttribute('aria-label',RA.on?'Mute':'Unmute')};
  const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6){REEL.act=+e.target.dataset.ri;REEL.t=0}},{root:$('#reelS'),threshold:[.6]});$$('#reelS .rit').forEach(x=>io.observe(x));
- $('#reelX').onclick=()=>{REEL.run=false;io.disconnect();m.classList.remove('on');m.innerHTML='';if(screen==='hub'&&hubTab==='soc')renderHub()};
+ $('#reelX').onclick=()=>{REEL.run=false;raStop();io.disconnect();m.classList.remove('on');m.innerHTML='';if(screen==='hub'&&hubTab==='soc')renderHub()};
  m.onclick=e=>{const b=e.target.closest('[data-rl]');if(!b)return;const c=L[+b.dataset.rl],on=!b.classList.contains('on');b.classList.toggle('on',on);c.lk+=on?1:-1;b.querySelector('small').textContent=fmtN(c.lk);reelSave(c,on)};
- let lt=performance.now();const tick=now=>{if(!REEL||!REEL.run)return;requestAnimationFrame(tick);const dt=Math.min(.05,(now-lt)/1000);lt=now;REEL.t+=dt;const el=$$('#reelS .rit')[REEL.act],c=L[REEL.act];if(el&&c)drawReel(el.querySelector('canvas'),c,REEL.t)};requestAnimationFrame(tick)}
-function drawReel(cv,c,t){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ let lt=performance.now();const tick=now=>{if(!REEL||!REEL.run)return;requestAnimationFrame(tick);const dt=Math.min(.05,(now-lt)/1000);lt=now;REEL.t+=dt;const el=$$('#reelS .rit')[REEL.act],c=L[REEL.act];if(el&&c){drawReel(el.querySelector('canvas'),c,REEL.t);raTick(c,REEL.t)}};requestAnimationFrame(tick)}
+function drawReel(cv,c,t){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!c.f||c.f.length<2)return;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const g=cv.getContext('2d'),T=trkOf(c.circ),nc=c.cars.length,nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,i=Math.min(nf-1.001,tt),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)];
  const P=k=>{const x=A[k*3]+(B[k*3]-A[k*3])*fr,z=A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr;let dh=B[k*3+2]-A[k*3+2];if(dh>Math.PI)dh-=2*Math.PI;if(dh<-Math.PI)dh+=2*Math.PI;return [x,z,A[k*3+2]+dh*fr]};
  const fc=P(c.fc||0),sc=Math.min(W,H)/40*dpr;
@@ -3554,6 +3574,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:19,d:'December 19, 2026',t:'Reels with sound, earlier junior retirements',items:['Reels now have sound: engines that rise and fall with each car’s speed, crowd noise, and a cheer when the overtake happens. Tap the speaker button to mute.','In F2 and FDL, drivers no longer retire at 19. At 20 some might, at 21 there’s a good chance, and 22-year-olds almost always call it a day after the season, unless they’re good enough for an FRL seat.']},
 {id:18,d:'December 19, 2026',t:'Save codes for every mode',items:['Manager and League Owner saves can now be moved with a save code too. In Saves, tap Copy save code, then paste it under Import a save code on another device or on the game’s website.']},
 {id:17,d:'December 18, 2026',t:'League Owner Mode: more variety',items:['Pick a weekend plan before each race: visit a garage, host sponsors, do media, have dinner with the drivers, sit in the grandstand, watch from Wyatt’s garage, call Austin or scout the juniors. Each one can lead somewhere unexpected.','Set a goal at the start of every season. Hit it for a bonus.','Lots of new decisions, and the same one won’t come up twice in a season: race appeals, a documentary (and what it films), a video game, Wyatt trying to buy part of the league, a breakaway series, teams being sold and renamed, driver boycotts, esports, Austin’s farewell lap and more.','Some decisions come back later with consequences.','A weekend report after every race, and an awards night where you pick Driver of the Year.']},
 {id:16,d:'December 18, 2026',t:'League Owner Mode',items:['A new way to play: buy the Formula Racing League from Austin Jones. Create your owner, give the speech that opens every season, and make the big calls: sponsors, TV deals, ticket prices, rules, expansion teams, budget caps and Wyatt Jones’s requests. Keep the fans and the teams happy, and don’t run out of money. Start one from any save slot.']},
