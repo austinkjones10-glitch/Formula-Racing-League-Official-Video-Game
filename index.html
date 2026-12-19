@@ -541,6 +541,7 @@ function ai(r,c,dt){
  const T=r.T,S=STY[c.style]||STY.norm;let tg=target(r,c)*(c.player?1:c.skill*S.pace*energyF(c));
  if(!c.player)tg*=1-.05*r.w*(1-c.pers.wet);
  if(r.flying&&!c.player)tg*=c.lf||1;
+ if(c.dmg)tg*=Math.sqrt(1-.18*c.dmg);
  if(c.fin)tg*=.6;
  const left=r.laps-(c.lap+1);
  if(!c.player&&!c.box&&!c.inPit&&!c.fin&&!c.dnf&&left>=1){
@@ -603,7 +604,7 @@ function trackUpd(r,c){
  const prev=c.idx;c.idx=bi;
  c.lat=(c.x-T.x[bi])*T.nx[bi]+(c.z-T.z[bi])*T.nz[bi];
  const WL=17.9,nx=T.nx[bi],nz=T.nz[bi],sgW=Math.sign(c.lat)||1,vNx=Math.sin(c.h)*c.v+(c.kx||0),vNz=Math.cos(c.h)*c.v+(c.kz||0),vN=vNx*nx+vNz*nz,into=sgW*vN>0?Math.abs(vN):0;
- if(Math.abs(c.lat)>WL&&!c.onWall&&!c.dnf&&!c.inPit&&r.phase==='race'&&!(c.ct&&r.t-c.ct<2)){const vn=Math.max(into,c.v*Math.abs(Math.sin(wrap(c.h-T.ang[bi])))*.9);if(c.v>18){const sev=Math.min(.5,.18+vn/50+c.v/600)*c.relF*(.9+Math.random()*.2);c.lastVn=vn;c.dmg=Math.min(1,c.dmg+sev);c.wallN=(c.wallN||0)+1;
+ if(Math.abs(c.lat)>WL&&!c.onWall&&!c.dnf&&!c.inPit&&r.phase==='race'&&!(c.ct&&r.t-c.ct<2)){const vn=Math.max(into,c.v*Math.abs(Math.sin(wrap(c.h-T.ang[bi])))*.9);if(c.v>18){const sev=Math.min(.5,.18+vn/50+c.v/600)*(.9+Math.random()*.2);c.lastVn=vn;c.dmg=Math.min(1,c.dmg+sev);c.wallN=(c.wallN||0)+1;
   if(c.dmg>=1){c.dnf=true;c.box=false;c.dnfWhy='Crash damage';msg(r,'Retirement: '+c.name+' — crash damage');r.ev.push({k:'dmgOut',a:c.code})}else{msg(r,c.name+' hits the wall — '+(c.dmg>.6?'heavy damage':c.dmg>.3?'front wing damage':'light damage'));r.ev.push({k:'wall',a:c.code,d:c.dmg})}}}
  if(Math.abs(c.lat)>WL&&into>2&&!c.onWall)r.ev.push({k:'imp',a:c.code,x:c.x+nx*sgW*1.1,z:c.z+nz*sgW*1.1,s:into,nx:nx*sgW,nz:nz*sgW});
  if(Math.abs(c.lat)>WL)c.onWall=1;else if(Math.abs(c.lat)<WL-2)c.onWall=0;
@@ -643,7 +644,7 @@ function collide(r){
   for(let j=i+1;j<cs.length;j++){const b=cs[j];if(b.inPit||b.tow||b.wait||(a.remote&&b.remote))continue;const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz>40)continue;
    const l=dx*sh+dz*ch,q=dx*ch-dz*sh,e=Math.sqrt((l/4.8)**2+(q/2.1)**2);
    if(e<1&&e>1e-4){a.ct=b.ct=r.t;const f=(1/e-1)/2+.01,fa=b.remote?2:a.remote?0:1,fb=a.remote?2:b.remote?0:1;a.x-=dx*f*fa;a.z-=dz*f*fa;b.x+=dx*f*fb;b.z+=dz*f*fb;
-    bump(a,b,l,q,sh,ch,dx,dz);const dv=Math.abs(a.v-b.v)+Math.abs(Math.sin(a.h-b.h))*Math.min(a.v,b.v);if(r.phase==='race'&&r.t-r.goT>5&&dv>7&&(!a.lc||r.t-a.lc>3)){a.lc=r.t;r.ev.push({k:'hit',a:a.code,b:b.code,s:dv});const hd=Math.min(.07,.012+(dv-7)/260);for(const [c,m] of [[a,l>0?1:.6],[b,l>0?.6:1]]){if(c.remote||c.dnf)continue;c.dmg=Math.min(.97,c.dmg+hd*m*(c.relF||1));c.hitN=(c.hitN||0)+1;if(c.player&&hd*m>.025)msg(r,c.name+' — light damage from contact')}}}}}
+    bump(a,b,l,q,sh,ch,dx,dz);const dv=Math.abs(a.v-b.v)+Math.abs(Math.sin(a.h-b.h))*Math.min(a.v,b.v);if(r.phase==='race'&&r.t-r.goT>5&&dv>7&&(!a.lc||r.t-a.lc>3)){a.lc=r.t;r.ev.push({k:'hit',a:a.code,b:b.code,s:dv});const hd=Math.min(.07,.012+(dv-7)/260);for(const [c,m] of [[a,l>0?1:.6],[b,l>0?.6:1]]){if(c.remote||c.dnf)continue;c.dmg=Math.min(.97,c.dmg+hd*m);c.hitN=(c.hitN||0)+1;if(c.player&&hd*m>.025)msg(r,c.name+' — light damage from contact')}}}}}
  for(const c of cs){c.draft=false;if(c.inPit)continue;for(const o of cs){if(o===c||o.inPit)continue;let d=o.s-c.s;if(d<-T.len/2)d+=T.len;if(d>T.len/2)d-=T.len;if(d>4&&d<32&&Math.abs(o.lat-c.lat)<2.2&&o.v>40){c.draft=true;break}}}}
 function rank(r){
  for(const c of r.cars){if(c.fin||c.dnf)continue;const cp=Math.floor(c.dist/40);if(cp>c.cp&&cp>=0){c.cp=cp;if(r.cpT[cp]===undefined)r.cpT[cp]=r.t;c.gap=r.t-r.cpT[cp]}}
@@ -3866,6 +3867,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:28,d:'December 19, 2026',t:'Fair damage for everyone',items:['Damage now works exactly the same for AI drivers as for you: the same contact or wall hit causes the same damage, and the same damage costs the same speed and grip. AI drivers with damage now also slow down for corners the way you have to.']},
 {id:27,d:'December 19, 2026',t:'Qualifying in Dream Paddock and Manager Mode',items:['Dream Paddock races now start with a simulated qualifying session that sets the grid. You see the times before the race starts.','Manager Mode: watch your drivers qualify. Your second driver leaves the pits 30 seconds after the first so they don’t get in each other’s way. Take each driver’s time whenever you like, or let them keep going and try to improve, at the risk of a slower lap.']},
 {id:26,d:'December 19, 2026',t:'Wet tyres, track limits, life after racing, My Legends',items:['Wet tyres in the rain are much steadier now: a little more slippery than a dry track, but nothing like slicks in the wet.','Track limits: a big corner cut gets a 3 to 5 second time penalty, added to your race time. Small cuts only get a warning, but the third warning brings a 3 second penalty. In qualifying, time trials and the Daily Challenge, the lap is deleted instead.','When your career driver retires you can still race as your kid, but you can also become a team principal (teams that want you depend on your driving record) or buy the league from Austin Jones. Or just retire.','New in the menu: My Legends. Every driver, team principal and league owner you finish a career with is kept there with their stats and achievements. Team principals and owners can now retire from the offseason screen.']},
 {id:25,d:'December 19, 2026',t:'Open free agency and family trees',items:['Time Machine: start in 2007 and nobody has a contract yet. Every driver is a free agent, and every team starts with the same car. In Manager Mode you get a preseason free agency to sign your drivers first.','Start in any other year and that season’s rookies, plus the drivers of teams in their first season (like Speed Demon, Turbo and Cheese and Brawn in 2009), are free agents who can sign anywhere.','Families now connect: if you’re the son of Michael O’Connor, you’re Liam O’Connor’s nephew; if you’re Wyatt Jones Jr.’s brother, you’re Wyatt Jones’s son too. Grandparents, uncles, aunts and cousins are worked out the same way.','You can now be related to Wyatt Jones, Austin Jones or Daniel Cross, not just drivers.']},
