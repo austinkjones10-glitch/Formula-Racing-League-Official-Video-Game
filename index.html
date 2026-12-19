@@ -982,7 +982,7 @@ function startRace(cfg){
  cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,3000);
  RS={meshes:race.cars.map(c=>{const m=makeCar(c.team,c.label||c.tag,c.code,c.helm,c.helm2);scene.add(m);return m}),me:race.cars.find(c=>cfg.follow?c.code===cfg.follow:c.player),msgN:0,rcT:0,hudT:0,cfg};
  buildHud();$('#tower').classList.toggle('min',innerWidth<700||innerHeight<500);camMode=0;paused=false;$('#pause').classList.remove('on');
- document.body.classList.toggle('touch',isTouch()&&!cfg.spectate);document.body.classList.toggle('mgrw',!!cfg.mgr);$('#mctl').innerHTML='';document.body.classList.toggle('wheel',isTouch()&&!cfg.spectate&&!cfg.mp&&S.ctl==='wheel');WHEEL.a=0;$('#touch').classList.toggle('on',isTouch()&&!cfg.spectate);$('#bSw').style.display=cfg.spectate?'':'none';$('#bQ').style.display='none';
+ document.body.classList.toggle('touch',isTouch()&&!cfg.spectate);document.body.classList.toggle('mgrw',!!cfg.mgr);$('#mctl').innerHTML='';document.body.classList.toggle('wheel',isTouch()&&!cfg.spectate&&!cfg.mp&&S.ctl==='wheel');WHEEL.a=0;WHEEL.s=0;$('#touch').classList.toggle('on',isTouch()&&!cfg.spectate);$('#bSw').style.display=cfg.spectate?'':'none';$('#bQ').style.display='none';
  const car=!!cfg.career;$('#pEnd').style.display=car?'':'none';$('#pEnd').textContent=cfg.mode==='race'?'Simulate to the finish':cfg.qref?'End qualifying (keep best time)':'End session';$('#pRestart').style.display=car?'none':'';$('#pQuit').style.display=car?'none':'';$('#bBox').style.display=cfg.mode==='prac'||cfg.mode==='quali'?'none':'';
  RS.p2=cfg.mp?race.cars.find(c=>c.code===cfg.mp[1].drv):null;
  if(cfg.mp){cam2=new THREE.PerspectiveCamera(62,1,.1,3000);MPS.forEach(x=>{x.ks=0;x.prev=[]})}
@@ -1083,7 +1083,7 @@ addEventListener('blur',()=>keys.clear());
 var WHEEL={a:0,held:false,pid:null,last:0};
 (()=>{const w=$('#wheel');if(!w)return;const ang=e=>{const r=w.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
  w.addEventListener('pointerdown',e=>{e.preventDefault();WHEEL.held=true;WHEEL.pid=e.pointerId;WHEEL.last=ang(e);try{w.setPointerCapture(e.pointerId)}catch(x){}});
- w.addEventListener('pointermove',e=>{if(!WHEEL.held||e.pointerId!==WHEEL.pid)return;const a=ang(e);let d=a-WHEEL.last;if(d>180)d-=360;if(d<-180)d+=360;WHEEL.last=a;WHEEL.a=Math.max(-120,Math.min(120,WHEEL.a+d))});
+ w.addEventListener('pointermove',e=>{if(!WHEEL.held||e.pointerId!==WHEEL.pid)return;const a=ang(e);let d=a-WHEEL.last;if(d>180)d-=360;if(d<-180)d+=360;WHEEL.last=a;WHEEL.a=Math.max(-220,Math.min(220,WHEEL.a+d))});
  const up=e=>{if(e.pointerId!==WHEEL.pid)return;WHEEL.held=false;WHEEL.pid=null};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('contextmenu',e=>e.preventDefault())})();
 $$('#touch button').forEach(b=>{const k='t'+b.dataset.k;const on=e=>{e.preventDefault();keys.add(k);b.classList.add('dn')},off=e=>{keys.delete(k);b.classList.remove('dn')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
 let ksteer=0,gpPrev=[];
@@ -1091,7 +1091,7 @@ function readInput(dt){
  let thr=(keys.has('arrowup')||keys.has('w')||keys.has('tT'))?1:0,brk=(keys.has('arrowdown')||keys.has('s')||keys.has('tB'))?1:0;
  const tgt=((keys.has('arrowright')||keys.has('d')||keys.has('tR'))?1:0)-((keys.has('arrowleft')||keys.has('a')||keys.has('tL'))?1:0);
  ksteer+=(tgt-ksteer)*Math.min(1,dt*(tgt?6:10));let steer=ksteer;
- if(document.body.classList.contains('wheel')){if(!WHEEL.held)WHEEL.a*=Math.max(0,1-dt*7);if(Math.abs(WHEEL.a)<.5&&!WHEEL.held)WHEEL.a=0;const ws=Math.max(-1,Math.min(1,WHEEL.a/90));if(!tgt)steer=ws;const sv=$('#wheel svg');if(sv)sv.style.transform=`rotate(${WHEEL.a}deg)`}
+ if(document.body.classList.contains('wheel')){if(!WHEEL.held)WHEEL.a*=Math.max(0,1-dt*7);if(Math.abs(WHEEL.a)<.5&&!WHEEL.held)WHEEL.a=0;const w0=Math.max(-1,Math.min(1,WHEEL.a/180)),wt=Math.sign(w0)*Math.pow(Math.abs(w0),1.4);WHEEL.s=(WHEEL.s||0)+(wt-(WHEEL.s||0))*Math.min(1,dt*5);if(!tgt)steer=WHEEL.s;const sv=$('#wheel svg');if(sv)sv.style.transform=`rotate(${WHEEL.a}deg)`}
  const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g):null;
  if(gp){const ax=gp.axes[0]||0;if(Math.abs(ax)>.12)steer=ax;const rt=gp.buttons[7]?gp.buttons[7].value:0,lt=gp.buttons[6]?gp.buttons[6].value:0;if(rt>.05)thr=rt;if(lt>.05)brk=lt;if(gp.buttons[0]&&gp.buttons[0].pressed)thr=1;
   const pr=i=>gp.buttons[i]&&gp.buttons[i].pressed&&!gpPrev[i];if(pr(9))setPause(!paused);if(pr(3))camMode=(camMode+1)%3;if(pr(2))toggleBox();gpPrev=gp.buttons.map(b=>b.pressed)}
@@ -3574,6 +3574,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:20,d:'December 19, 2026',t:'Calmer steering wheel',items:['The on-screen steering wheel is less sensitive: you need to turn it about twice as far for the same amount of steering, small movements only nudge the car, and the steering eases in instead of snapping.']},
 {id:19,d:'December 19, 2026',t:'Reels with sound, earlier junior retirements',items:['Reels now have sound: engines that rise and fall with each car’s speed, crowd noise, and a cheer when the overtake happens. Tap the speaker button to mute.','In F2 and FDL, drivers no longer retire at 19. At 20 some might, at 21 there’s a good chance, and 22-year-olds almost always call it a day after the season, unless they’re good enough for an FRL seat.']},
 {id:18,d:'December 19, 2026',t:'Save codes for every mode',items:['Manager and League Owner saves can now be moved with a save code too. In Saves, tap Copy save code, then paste it under Import a save code on another device or on the game’s website.']},
 {id:17,d:'December 18, 2026',t:'League Owner Mode: more variety',items:['Pick a weekend plan before each race: visit a garage, host sponsors, do media, have dinner with the drivers, sit in the grandstand, watch from Wyatt’s garage, call Austin or scout the juniors. Each one can lead somewhere unexpected.','Set a goal at the start of every season. Hit it for a bonus.','Lots of new decisions, and the same one won’t come up twice in a season: race appeals, a documentary (and what it films), a video game, Wyatt trying to buy part of the league, a breakaway series, teams being sold and renamed, driver boycotts, esports, Austin’s farewell lap and more.','Some decisions come back later with consequences.','A weekend report after every race, and an awards night where you pick Driver of the Year.']},
