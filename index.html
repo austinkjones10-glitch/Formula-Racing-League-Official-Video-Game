@@ -1475,13 +1475,13 @@ function fillSeats(M){
      release(w,M,`${tn(t)} pay off ${w.n}’s contract${pay?` (${money(pay)})`:''} to make room`);fa.ser=ser;fa.team=t;fa.con=ser==='FRL'?1+rnd(2):0;fa.fa=0;fa.sal=Math.round(salary(ser,fa.r[0])*10)/10;
      M.push(`${fa.n} signs for ${tn(t)}, replacing ${w.n}`);n++;break}}}}
  const fill=(ser,pool,con,txt)=>{for(const t of teamsOf(ser).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)){if(CS.mode==='mgr'&&t===CS.my)continue;let g=0;
-  while(teamDrivers(t).length<2&&g++<4){const sc=d=>(ser==='FDL'?val(d):prosp(d,ser))+(d.famNew?50:0),P_=pool().filter(d=>!d.player&&!d.exMine).sort((a,b)=>sc(b)-sc(a));let d=P_[0],from;
+  while(teamDrivers(t).length<2&&g++<4){const sc=d=>(ser==='FDL'?val(d):prosp(d,ser))+(d.famNew?50:0),P_=pool().filter(d=>!d.player&&!d.exMine&&!(CS.mode==='mgr'&&d.team===CS.my)).sort((a,b)=>sc(b)-sc(a));let d=P_[0],from;
    if(d)from=d.ser==='FA'?d.fs:d.ser;else{d=ser==='FDL'?genRookie('FDL',t):ser==='F2'?genRookie('F2',t,17+rnd(3),58+rnd(6)):genRookie('FRL',t,20+rnd(4),68+rnd(5));from='new'}delete d.famNew;
    d.ser=ser;d.team=t;d.con=con(d,from);d.fa=0;d.sal=Math.round(salary(ser,d.r[0])*10)/10;M.push(txt(d,t,from))}}};
 
  fill('FRL',()=>all().filter(d=>(d.ser==='FA'&&(d.fs==='FRL'||d.fs==='F2'))||(d.ser==='F2'&&d.age>=17)),(d,f)=>f==='F2'?1:rnd(3),(d,t,f)=>f==='new'?`New to the league: ${d.n} (${d.nat}, age ${d.age}) joins ${tn(t)}`:f==='F2'?`Promoted: ${d.n} moves up from F2 to ${tn(t)}`:t==='SDR'?`${d.n} signs for Speed Demon Racing after a personal call from Wyatt Jones`:`${d.n} signs for ${tn(t)}`);
  // FDL drivers normally move up with their own organisation (Phoenix Juniors to Phoenix Racing, and so on)
- for(const fj in SIS){const f2=SIS[fj];if(!CS.teams[f2]||!CS.teams[fj])continue;let g=0;
+ for(const fj in SIS){const f2=SIS[fj];if(!CS.teams[f2]||!CS.teams[fj])continue;if(CS.mode==='mgr'&&(f2===CS.my||fj===CS.my))continue;let g=0;
   while(teamDrivers(f2).length<2&&g++<2){const cand=teamDrivers(fj).filter(d=>!d.player&&d.age>=15&&val(d)>=52).sort((a,b)=>prosp(b,'F2')-prosp(a,'F2'))[0];if(!cand)break;
    const rivals=all().filter(d=>!d.player&&d!==cand&&((d.ser==='FA'&&(d.fs==='F2'||d.fs==='FDL'))||(d.ser==='FDL'&&d.age>=15))).sort((a,b)=>prosp(b,'F2')-prosp(a,'F2'));const open=teamsOf('F2').reduce((a,t)=>a+Math.max(0,2-teamDrivers(t).length),0);if(rivals.slice(0,open).filter(d=>prosp(d,'F2')>prosp(cand,'F2')+6).length>=open)break;
    cand.ser='F2';cand.team=f2;cand.con=0;cand.fa=0;cand.sal=Math.round(salary('F2',cand.r[0])*10)/10;M.push(`${cand.n} moves up with the team: ${tn(fj)} to ${tn(f2)} in F2`)}}
@@ -1507,7 +1507,7 @@ function seasonCore(cb){const y=CS.season,rec={y},tw={};
   if(CS.mode==='mgr'&&d.team===CS.my&&d.age<28&&d.r[0]<d.pot){const ex=CS.fac.sim*.3+(d.age<=22?CS.fac.aca*.3:0);for(let k=0;k<8;k++)d.r[k]=clamp(d.r[k]+ex,30,99)}}
  winterNews(gains);
  const moves=[],mqF=Math.min(...seriesDrivers('FRL').map(qual)),jrTop=new Set(Object.values(CS.drv).filter(d=>!d.player&&(d.ser==='F2'||(d.ser==='FA'&&d.fs!=='FRL'))&&qual(d)>=mqF-2).sort((a,b)=>qual(b)-qual(a)).slice(0,3).map(d=>d.id));
- for(const d of Object.values(CS.drv)){if(d.player||d.ser==='RET')continue;
+ for(const d of Object.values(CS.drv)){if(d.player||d.ser==='RET')continue;if(CS.mode==='mgr'&&d.team===CS.my&&d.con>0&&d.ser!=='FA')continue;
   const jr=d.ser==='F2'||d.ser==='FDL'||(d.ser==='FA'&&d.fs!=='FRL');
   if((d.ser==='F2'&&d.age>=27)||(d.ser==='FDL'&&d.age>=24)){retire(d,`${d.n} steps away from racing at ${d.age} to move on with life`,moves);continue}
   const sa=d.age-1,frlReady=jrTop.has(d.id);
@@ -1516,6 +1516,7 @@ function seasonCore(cb){const y=CS.season,rec={y},tw={};
   const star=d.ser==='FA'&&qual(d)>=Math.min(...seriesDrivers('FRL').map(qual))-2;
   if(d.ser==='FA'&&!star&&d.fa>=1&&Math.random()<(d.fa>=2?.95:.75)){retire(d,`${d.n} retires after ${d.fa>=2?'two seasons':'a full season'} without a seat`,moves);continue}
   if(d.ser==='FRL'||d.ser==='FA'){let pr=d.age>=34?.12+(d.age-34)*.18:0;if(d.ser==='FA'&&!star)pr+=(d.age>=31?.35:0);if(Math.random()<pr)retire(d,`${d.n} announces retirement at ${d.age}`,moves)}}
+ if(CS.mode==='mgr'&&MS()!=='FRL')for(const d of Object.values(CS.drv)){if(d.team!==CS.my||d.ser==='FRL'||d.ser==='FA'||d.ser==='RET')continue;if(d.con>0){d.con--;continue}release(d,moves,`${d.n}’s contract with ${tn(d.team)} has expired: a free agent unless re-signed this offseason`);d.exMine=1}
  for(const d of Object.values(CS.drv)){if(d.player||d.ser!=='FRL')continue;
   if(d.con>0){d.con--;continue}
   const tnm=tn(d.team);
@@ -1788,7 +1789,7 @@ function voiceQuote(d,kind){const a=d.r[8]||70,c=d.r[4]||80,young=d.age<23;
  const V=kind==='win'?(a>=85?['I saw the gap and went for it. That’s how you race.','Nobody was beating me today.','Tell the others to bring more next time.']:c>=88?['We executed the plan. Clean weekend.','The tyres were the key. Credit to the strategists.','Step by step. That’s all this is.']:young?['I can’t believe it! I’m still shaking!','This is a dream. Thank you to everyone back home!']:['Great job by the whole team today.','Tough race, but we got it done.','The car was fantastic. I just had to bring it home.'])
   :(a>=85?['Someone is going to pay for that next time.','I’m not happy. Not happy at all.']:c>=88?['It happens. We’ll understand it and move on.','Disappointing, but the pace was there.']:['Really frustrating. We deserved more today.','That hurts. We’ll be back.']);
  return pick(V)}
-function mgrPress(cb){const t=CS.my,tm=tn(t),r=CS.round-1,ci=CIRC[r][0],rr=CS.res.FRL[r],mine=rr?rr.o.map((x,i)=>({x,i})).filter(o=>o.x[1]===t):[],best=mine.length?Math.min(...mine.map(o=>o.x[2]?99:o.i+1)):99,exp=carRank(t)*2-1;
+function mgrPress(cb){const t=CS.my,tm=tn(t),r=CS.round-1,ci=CIRC[r][0],rr=CS.res[MS()][r],mine=rr?rr.o.map((x,i)=>({x,i})).filter(o=>o.x[1]===t):[],best=mine.length?Math.min(...mine.map(o=>o.x[2]?99:o.i+1)):99,exp=carRank(t)*2-1;
  const ds=teamDrivers(t),A=(t2,quote,f,tone)=>({t:t2,quote,f,tone}),qs=[];
  qs.push(best<=exp?{q:pick([`A strong day for ${tm} in ${ci}. Where did that come from?`,`Your best driver finished P${best}. Happy?`]),A:[A('Credit the workforce','The people back at the factory made this happen. It’s their result.',()=>{CS.tmor=clamp(CS.tmor+4)},'team'),A('Set the bar higher','It’s a good result, but this team should expect more.',()=>{CS.board=clamp(CS.board+2);CS.tmor=clamp(CS.tmor-1)},'conf'),A('Talk up the car','The upgrades are working. Our rivals should be worried.',()=>{CS.trep=clamp(CS.trep+2)},'conf')]}
   :{q:pick([`A tough weekend in ${ci}. What went wrong?`,`Best finish P${best>20?'—':best}. Is this good enough for ${tm}?`]),A:[A('Back the team','We win and lose together. Nobody is pointing fingers.',()=>{CS.tmor=clamp(CS.tmor+3);CS.board=clamp(CS.board-1)},'team'),A('Promise improvement','It’s not good enough and I take responsibility. We will improve.',()=>{CS.board=clamp(CS.board+2)},'honest'),A('Blame the drivers','The car was capable of more. The drivers need to deliver.',()=>{ds.forEach(d=>CS.hap[d.id]=clamp((CS.hap[d.id]||60)-8));CS.board=clamp(CS.board+1)},'fire')]});
@@ -2497,7 +2498,7 @@ function tmWorld(Y){initWorld();if(!Y||Y>=2016)return;const h=H0[Y];
  const seats={};for(const [id,t] of h.d){if(id==='AB'&&Y>2012)continue;const sd=(seats[t]=seats[t]||[]),seat=sd.length<2;if(seat)sd.push(id);const d=tmDrv(id,Y,seasonRat(id,Y),seat?'FRL':'FA',seat?t:null);if(!seat)d.fs='FRL';CS.drv[id]=d}
  if(!CS.noJr)jrBuild(Y);
  setPTS(Y);const m=[];fillSeats(m)}
-function renameTeam(a,b){if(!CS.teams[a])return;CS.teams[b]=CS.teams[a];delete CS.teams[a];for(const d of Object.values(CS.drv))if(d.team===a)d.team=b;CS.frlT=CS.frlT.map(t=>t===a?b:t);if(CS.my===a)CS.my=b}
+function renameTeam(a,b){if(!CS.teams[a])return;CS.teams[b]=CS.teams[a];delete CS.teams[a];for(const d of Object.values(CS.drv))if(d.team===a)d.team=b;CS.frlT=CS.frlT.map(t=>t===a?b:t);if(CS.my===a)CS.my=b;if(CS.tps&&CS.tps[a]){CS.tps[b]=CS.tps[a];delete CS.tps[a]}}
 // at the start of every season in a time-machine save: league changes and the real drivers who arrive that year
 function tmPre(M){if(!CS||!CS.hy)return;const y=CS.season;TMY=CS.hy;setPTS(y);
  for(const d of Object.values(CS.drv))if(d.deb)d.deb=0;
@@ -2795,56 +2796,58 @@ const PRIZE=[60,50,42,36,30,25,20,16,12];
 const overall=a=>AREAS.reduce((s,[k,,w])=>s+a[k]*w,0);
 const ord=n=>n+((n%100>10&&n%100<14)?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th');
 const myT=()=>CS.teams[CS.my];
-const mWin=()=>!!CS.off||(CS.season===2016&&CS.round===0);
-const carRank=t=>teamsOf('FRL').slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).indexOf(t)+1;
+const mWin=()=>!!CS.off||(CS.round===0&&(CS.season===2016||!!(CS.boss&&CS.season===CS.boss.since)));
+const carRank=t=>teamsOf(serOfTeam(t)).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).indexOf(t)+1;
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 let MF=null,mTab='ov',mMk='fa';
 function mkAreas(car){const a={};for(const[k]of AREAS)a[k]=clamp(car+gauss()*2.5,55,97);return a}
-function staffGen(role,lvl){const nats=Object.keys(NP),[F,L]=NP[nats[rnd(nats.length)]];return {n:F[rnd(F.length)]+' '+L[rnd(L.length)],lvl,wage:+(.05+lvl*lvl*.03).toFixed(2)}}
+function staffGen(role,lvl){const nats=Object.keys(NP),[F,L]=NP[nats[rnd(nats.length)]];return {n:F[rnd(F.length)]+' '+L[rnd(L.length)],lvl,wage:+((.05+lvl*lvl*.03)*(CS&&CS.mode==='mgr'&&CS.my?msc():1)).toFixed(2)}}
 function spOffers(){const L=[],used=new Set(CS.spons.map(s=>s.n));for(let i=0;i<3;i++){let n;do n=SPN[rnd(SPN.length)];while(used.has(n));used.add(n);
- const c=['flat','pts','pod','pos'][rnd(4)],base=(.35+CS.trep/100*1.3)*(.8+Math.random()*.4)*(CS.boss&&CS.boss.bg==='biz'?1.15:1);
- L.push({n,pr:+(c==='flat'?base:base*.7).toFixed(2),yrs:1+rnd(3),c,b:c==='pts'?.25:c==='pod'?1.2:c==='pos'?12:0,pn:c==='pos'?Math.max(1,carRank(CS.my)-1):0})}return L}
+ const c=['flat','pts','pod','pos'][rnd(4)],base=(.35+CS.trep/100*1.3)*(.8+Math.random()*.4)*(CS.boss&&CS.boss.bg==='biz'?1.15:1)*msc();
+ L.push({n,pr:+(c==='flat'?base:base*.7).toFixed(2),yrs:1+rnd(3),c,b:(c==='pts'?.25:c==='pod'?1.2:c==='pos'?12:0)*msc(),pn:c==='pos'?Math.max(1,carRank(CS.my)-1):0})}return L}
 const spTxt=s=>`${money(s.pr)} per race`+(s.c==='pts'?` + ${money(s.b)} for each car in the points`:s.c==='pod'?` + ${money(s.b)} per podium`:s.c==='pos'?` + ${money(s.b)} for ${ord(s.pn)} or better in the constructors’ standings`:'')+` · ${s.yrs} season${s.yrs>1?'s':''}`;
-function mgrObjectives(){const t=CS.my,rk=carRank(t),n=teamsOf('FRL').length,O=[{k:'pos',n:Math.min(n,rk),txt:`Finish ${ord(Math.min(n,rk))} or better in the constructors’ championship`}];
- if(rk<=3)O.push({k:'wins',n:rk===1?4:2,txt:`Win at least ${rk===1?4:2} races`});
- else{const above=teamsOf('FRL').slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)[rk-2];O.push({k:'beat',t:above,txt:`Beat ${tn(above)} in the constructors’ championship`})}
+function mgrObjectives(){const t=CS.my,rk=carRank(t),n=teamsOf(MS()).length,O=[{k:'pos',n:Math.min(n,rk),txt:`Finish ${ord(Math.min(n,rk))} or better in the constructors’ championship`}];
+ if(rk<=3){const wn=MS()==='FDL'?(rk===1?2:1):rk===1?4:2;O.push({k:'wins',n:wn,txt:`Win at least ${wn} race${wn>1?'s':''}`})}
+ else{const above=teamsOf(MS()).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)[rk-2];O.push({k:'beat',t:above,txt:`Beat ${tn(above)} in the constructors’ championship`})}
  const y=teamDrivers(t).filter(d=>d.age<=22).sort((a,b)=>a.age-b.age)[0];
  O.push(y?{k:'dev',id:y.id,from:ovr(y),n:3,txt:`Develop ${y.n}: raise their rating by at least 3`}:{k:'car',from:Math.round(myT().car),n:2,txt:'Improve the car’s overall performance by at least 2'});
  return O}
-function objStatus(o){const sd=standings('FRL'),pos=sd.t.findIndex(x=>x[0]===CS.my)+1,pts=t=>(sd.t.find(x=>x[0]===t)||[0,0])[1];
+function objStatus(o){const sd=standings(MS()),pos=sd.t.findIndex(x=>x[0]===CS.my)+1,pts=t=>(sd.t.find(x=>x[0]===t)||[0,0])[1];
  if(o.k==='pos')return {now:'now '+ord(pos),met:pos<=o.n};
- if(o.k==='wins'){const w=CS.res.FRL.filter(r=>{if(!r)return false;const f=r.o.find(x=>!x[2]);return f&&f[1]===CS.my}).length;return {now:w+' so far',met:w>=o.n}}
+ if(o.k==='wins'){const w=CS.res[MS()].filter(r=>{if(!r)return false;const f=r.o.find(x=>!x[2]);return f&&f[1]===CS.my}).length;return {now:w+' so far',met:w>=o.n}}
  if(o.k==='beat')return {now:`${pts(CS.my)} pts to ${pts(o.t)}`,met:pts(CS.my)>pts(o.t)};
  if(o.k==='dev'){const d=CS.drv[o.id];if(!d||d.team!==CS.my)return {now:'driver left',met:false};const g=ovr(d)-o.from;return {now:(g>=0?'+':'')+g,met:g>=o.n}}
  const g=Math.round(myT().car)-o.from;return {now:(g>=0?'+':'')+g,met:g>=o.n}}
 function newManager(F){CS.mode='mgr';CS.pid=null;CS.laps=+F.laps;CS.diff=F.diff;CS.tname={};CS.signed=[];CS.renames=[];
  let t=F.t;if(F.cust){CS.custom={n:F.n.trim(),c1:F.c1,c2:F.c2};TEAMS.CUS=Object.assign({},CS.custom);CS.teams.CUS={car:72};t='CUS'}
  CS.my=t;
- for(const k of teamsOf('FRL')){const X=CS.teams[k];X.a=mkAreas(X.car);X.car=overall(X.a);X.cash=CASH0[k]||70}
+ for(const s of devSers())for(const k of teamsOf(s)){const X=CS.teams[k];X.a=mkAreas(X.car);X.car=overall(X.a);X.cash=startCash(k)}
+ if(MS()!=='FRL')teamDrivers(t).forEach(d=>{d.con=Math.max(d.con||0,rnd(2))});
  for(const d of Object.values(CS.drv))d.sal=Math.round(salary(d.ser,d.r[0])*10)/10;
- const lv=F.cust?1:2;CS.fac={fac:lv,wt:lv,sim:lv,aca:1};CS.facB=[];CS.proj=[];CS.rd=0;
- CS.staff={td:staffGen('td',F.cust?2:3),re:staffGen('re',F.cust?2:3),hs:staffGen('hs',F.cust?2:3)};
- CS.board=60;CS.tmor=65;CS.tmrel=60;CS.trep=F.cust?25:clamp(85-(carRank(t)-1)*7);CS.hap={};teamDrivers(t).forEach(d=>CS.hap[d.id]=65);
- CS.boss={n:F.bf+' '+F.bl,nat:F.bn,age:+F.ba,bg:F.bg,skin:F.skin,hs:F.hs,hc:F.hc,eye:F.eye,fw:F.fw,fr:F.fr,tb:F.tb,since:CS.season};
- if(F.bg==='drv')CS.trep=clamp(CS.trep+5);if(F.bg==='eng')CS.staff.td.lvl=Math.min(5,CS.staff.td.lvl+1);if(F.bg==='biz')CS.teams[t].cash+=8;if(F.bg==='mot'){CS.tmor=clamp(CS.tmor+10);CS.board=clamp(CS.board+5)}
- CS.prio='eq';CS.spons=[];CS.spOff=spOffers();CS.mobj=mgrObjectives();paddockPreview();
+ const lv=F.cust||MS()!=='FRL'?1:2;CS.fac={fac:lv,wt:lv,sim:lv,aca:1};CS.facB=[];CS.proj=[];CS.rd=0;
+ const sl=F.cust?2:MS()==='FRL'?3:MS()==='F2'?2:1;CS.staff={td:staffGen('td',sl),re:staffGen('re',sl),hs:staffGen('hs',sl)};
+ CS.board=60;CS.tmor=65;CS.tmrel=60;CS.trep=F.cust?25:MS()==='FRL'?clamp(85-(carRank(t)-1)*7):clamp((MS()==='F2'?65:55)-(carRank(t)-1)*6);CS.hap={};teamDrivers(t).forEach(d=>CS.hap[d.id]=65);
+ CS.boss={n:F.bf+' '+F.bl,nat:F.bn,age:+F.ba,bg:F.bg,skin:F.skin,hs:F.hs,hc:F.hc,eye:F.eye,fw:F.fw,fr:F.fr,tb:F.tb,since:CS.season};CS.boss.rep=(F.cust?25:{FRL:52,F2:38,FDL:28}[MS()])+(F.bg==='drv'?4:0);CS.boss.teams=[{y:CS.season,t}];CS.boss.w=0;
+ if(F.bg==='drv')CS.trep=clamp(CS.trep+5);if(F.bg==='eng')CS.staff.td.lvl=Math.min(5,CS.staff.td.lvl+1);if(F.bg==='biz')CS.teams[t].cash+=8*msc();if(F.bg==='mot'){CS.tmor=clamp(CS.tmor+10);CS.board=clamp(CS.board+5)}
+ CS.tps=null;tpInit();CS.prio='eq';CS.spons=[];CS.spOff=spOffers();CS.mobj=mgrObjectives();paddockPreview();
  addNews(`The ${CS.season} season begins in Melbourne${CS.champ&&CS.drv[CS.champ]?`, with ${nmC(CS.champ)} carrying #1 as defending champion`:''}`,'paddock');
  addNews(F.cust?`${CS.custom.n} is confirmed as the league’s ${ord(teamsOf('FRL').length)} team for ${CS.season}, led by ${CS.boss.n}`:`${CS.boss.n} takes charge as team principal at ${tn(t)}`,'market',`${CS.boss.n}, ${CS.boss.age}, arrives with a background as a ${BGS[F.bg][0].toLowerCase()}.`);
  csave();openMgr()}
 // ---------- creation screen ----------
-function openMgrNew(){initWorld();if(CL.d.length||CL.t.length)crImport();MF={t:'SDR',cust:false,n:'',c1:'#00b3ff',c2:'#111111',laps:5,diff:S.diff,bf:'',bl:'',bn:'USA',ba:42,bg:'drv',skin:1,hs:'short',hc:1,eye:0,fw:21,fr:0,tb:0};$('#s-new h2').textContent='New manager career';renderMgrNew();go('new')}
+function openMgrNew(){initWorld();if(CL.d.length||CL.t.length)crImport();MF={ser:'FRL',t:'SDR',cust:false,n:'',c1:'#00b3ff',c2:'#111111',laps:5,diff:S.diff,bf:'',bl:'',bn:'USA',ba:42,bg:'drv',skin:1,hs:'short',hc:1,eye:0,fw:21,fr:0,tb:0};$('#s-new h2').textContent='New manager career';renderMgrNew();go('new')}
 const BGS={drv:['Former racing driver','Drivers respect you: they are a little more willing to sign, and the team starts with more reputation.'],eng:['Engineer','You know cars inside out: your technical director starts one level higher.'],biz:['Businessperson','Sponsors trust you: the team starts with a bigger budget and sponsors offer more.'],str:['Race strategist','Sharp on the pit wall: your pit stops are a little quicker.'],mot:['Motivator','People love working for you: team morale and board confidence start higher.']};
 const bossName=()=>CS&&CS.boss?CS.boss.n:'The team principal';
 const bossAv=b=>({s:(SKINS[b.skin]||SKINS[1])[1],h:(HAIRCOL[b.hc]||HAIRCOL[1])[1],st:b.hs,e:(EYES[b.eye]||EYES[0])[1],fw:+b.fw,fr:b.fr?1:0,tb:b.tb?1:0,sa:'#ffffff',hc1:'#222222',hc2:'#ffffff'});
-function bossCard(){const b=CS.boss;if(!b)return '';const yrs=CS.season-b.since+(CS.off?1:0),rec=(CS.past||[]).filter(r=>r.y>=b.since),wins=rec.reduce((a,r)=>a+((r.tw||{})[CS.my]||{w:0}).w,0)+((CS.res.FRL||[]).filter(rr=>rr&&rr.o[0]&&rr.o[0][1]===CS.my&&!rr.o[0][2]).length),titles=rec.filter(r=>r.FRL&&r.FRL.t[0]&&r.FRL.t[0][0]===CS.my).length;
- return `<div class="card" style="margin-bottom:12px"><div class="pc" style="margin:0">${faceAv(bossAv(b),CS.my,b.n)}<div><h3>${esc(b.n)}</h3><p class="muted" style="margin:0">Team principal, ${esc(tn(CS.my))} · ${esc(b.nat)} · age ${b.age}<br>${esc(BGS[b.bg][0])} · ${yrs<=1?'first season in charge':yrs+' seasons in charge'} · ${wins} win${wins===1?'':'s'}${titles?` · ${titles} constructors’ title${titles>1?'s':''}`:''}</p></div></div></div>`}
+function bossCard(){const b=CS.boss;if(!b)return '';const yrs=CS.season-b.since+(CS.off?1:0),wins=b.w||0,titles=(b.car||[]).filter(x=>x.pos===1).length;
+ return `<div class="card" style="margin-bottom:12px"><div class="pc" style="margin:0">${faceAv(bossAv(b),CS.my,b.n)}<div><h3>${esc(b.n)}</h3><p class="muted" style="margin:0">Team principal, ${esc(tn(CS.my))}${MS()!=='FRL'?' ('+esc(sName(MS()))+')':''} · ${esc(b.nat)} · age ${b.age}<br>${esc(BGS[b.bg][0])} · reputation ${Math.round(tpRep())} · ${yrs<=1?'first season in charge':yrs+' seasons in charge'} · ${wins} win${wins===1?'':'s'}${titles?` · ${titles} team title${titles>1?'s':''}`:''}${(b.teams||[]).length>1?` · previously ${[...new Set(b.teams.slice(0,-1).map(x=>tn(x.t)))].map(esc).join(', ')}`:''}</p></div></div></div>`}
 function renderMgrNew(){const F=MF,rk=t=>carRank(t);
- const ALL=teamsOf('FRL').filter(t=>t!=='CUS'),NT=ALL.length;
+ if(CS.noJr||!teamsOf(F.ser||'FRL').length)F.ser='FRL';const SR=F.ser||'FRL',ALL=teamsOf(SR).filter(t=>t!=='CUS'),NT=ALL.length;if(!F.cust&&!ALL.includes(F.t))F.t=ALL[0];if(SR!=='FRL')F.cust=false;
  $('#newB').innerHTML=`<div class="form" style="margin-bottom:10px"><div class="f"><label for="mYear">Start year</label><select id="mYear">${[2016,2015,2014,2013,2012,2011,2010,2009,2008,2007].map(y=>opt(y,y===2016?'2016 · current season':y+(y<2009?' · 5 teams, expansion vote coming':'')+(y<2011?' · no junior series yet':''),F.y||2016)).join('')}</select></div></div><p class="note">Start in a past season and history is yours to rewrite: when the league votes on expansion you vote too, and if you run Cheese and Brawn you decide whether it becomes Monarch Racing. Otherwise the other teams decide.</p>
  <p class="note">Run a team instead of driving: two race seats, contracts, money, sponsors, staff, facilities and car development. The board judges you on results.</p>
  ${CL.d.length||CL.t.length?`<label class="chk"><input type="checkbox" id="mImp" ${CS.imported?'checked':''}> Bring in my created drivers and teams (${CL.d.length} driver${CL.d.length===1?'':'s'}, ${CL.t.length} team${CL.t.length===1?'':'s'})</label>`:''}
- <div class="grid2">${ALL.map(t=>`<button class="card" data-mt="${t}" style="text-align:left;cursor:pointer;border:2px solid ${F.t===t&&!F.cust?'var(--acc)':'var(--line)'}"><h3><i class="sw" style="background:${tcol(t)}"></i>${esc(TEAMS[t].n)}</h3><p class="muted" style="margin:0">${t[0]==='Z'?'Your created team · ':''}Car pace ${rk(t)} of ${NT} · budget ${money(CASH0[t]||70)}<br>${teamDrivers(t).map(d=>esc(d.n)).join(' · ')}</p></button>`).join('')}
- <button class="card" data-mt="CUS" style="text-align:left;cursor:pointer;border:2px solid ${F.cust?'var(--acc)':'var(--line)'}"><h3>Create a new team</h3><p class="muted" style="margin:0">Join as the ${ord(NT+1)} team with the slowest car, a ${money(CASH0.CUS)} budget and no drivers. Sign two before the first race.</p></button></div>
+ ${CS.noJr?'':`<div class="tabs" style="margin:6px 0">${['FRL','F2','FDL'].map(x=>`<button class="${x===SR?'on':''}" data-mser="${x}">${x==='FRL'?'FRL teams':x==='F2'?'F2 teams':'FDL teams'}</button>`).join('')}</div>${SR!=='FRL'?`<p class="note">Start in ${SR==='F2'?'F2':'FDL, the bottom of the ladder'}: small budgets and young drivers. Win and beat expectations to build your reputation, and bigger teams will offer you their job.</p>`:''}`}
+ <div class="grid2">${ALL.map(t=>`<button class="card" data-mt="${t}" style="text-align:left;cursor:pointer;border:2px solid ${F.t===t&&!F.cust?'var(--acc)':'var(--line)'}"><h3><i class="sw" style="background:${tcol(t)}"></i>${esc(TEAMS[t].n)}</h3><p class="muted" style="margin:0">${t[0]==='Z'?'Your created team · ':''}Car pace ${rk(t)} of ${NT} · budget ${money(startCash(t))}<br>${teamDrivers(t).map(d=>esc(d.n)).join(' · ')}</p></button>`).join('')}
+ ${SR==='FRL'?`<button class="card" data-mt="CUS" style="text-align:left;cursor:pointer;border:2px solid ${F.cust?'var(--acc)':'var(--line)'}"><h3>Create a new team</h3><p class="muted" style="margin:0">Join as the ${ord(NT+1)} team with the slowest car, a ${money(CASH0.CUS)} budget and no drivers. Sign two before the first race.</p></button>`:''}</div>
  ${F.cust?`<div class="form" style="margin-top:14px"><div class="f"><label for="mN">Team name</label><input id="mN" maxlength="28" autocomplete="off"></div><div class="f"><label for="mC1">Main colour</label><input id="mC1" type="color"></div><div class="f"><label for="mC2">Second colour</label><input id="mC2" type="color"></div></div>`:''}
  <h3 class="sec2">You, the team principal</h3><div class="card" id="bPrev" style="margin-bottom:10px"></div>
  <div class="form"><div class="f"><label for="bF">First name</label><input id="bF" data-b="bf" maxlength="20" autocomplete="off"></div><div class="f"><label for="bL">Last name</label><input id="bL" data-b="bl" maxlength="24" autocomplete="off"></div><div class="f"><label for="bN">Nationality</label><select id="bN" data-b="bn">${NATS.map(x=>opt(x,x,F.bn)).join('')}</select></div><div class="f"><label for="bA">Age</label><select id="bA" data-b="ba">${Array.from({length:43},(_,i)=>opt(28+i,String(28+i),F.ba)).join('')}</select></div>
@@ -2859,13 +2862,83 @@ function renderMgrNew(){const F=MF,rk=t=>carRank(t);
  $$('#newB [data-b]').forEach(el=>{const h=()=>{const k=el.dataset.b;let v=el.type==='checkbox'?(el.checked?1:0):el.value;if(['ba','skin','hc','eye','fw'].includes(k))v=+v;F[k]=v;bp()};el.oninput=h;el.onchange=h});
  $('#mL').onchange=e=>F.laps=+e.target.value;$('#mD').onchange=e=>F.diff=e.target.value;const mi=$('#mImp');if(mi)mi.onchange=()=>{initWorld();if(mi.checked)crImport();if(!teamsOf('FRL').includes(F.t))F.t='SDR';renderMgrNew()};
  $('#mGo').onclick=()=>{F.bf=F.bf.trim();F.bl=F.bl.trim();if(!F.bf||!F.bl){$('#mErr').textContent='Enter your first and last name as team principal.';return}if(F.cust){const n=F.n.trim();if(!n){$('#mErr').textContent='Give your team a name.';return}if(Object.values(TEAMS).some(x=>x.n.toLowerCase()===n.toLowerCase())&&n!==(TEAMS.CUS&&TEAMS.CUS.n)){$('#mErr').textContent='That name is already used by a team.';return}}newManager(F)}}
-$('#newB').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b||!MF)return;const t=b.dataset.mt;MF.cust=t==='CUS';if(!MF.cust)MF.t=t;renderMgrNew()});
+$('#newB').addEventListener('click',e=>{const sb=e.target.closest('[data-mser]');if(sb&&MF){MF.ser=sb.dataset.mser;MF.cust=false;MF.t=teamsOf(MF.ser)[0];renderMgrNew();return}const b=e.target.closest('[data-mt]');if(!b||!MF)return;const t=b.dataset.mt;MF.cust=t==='CUS';if(!MF.cust)MF.t=t;renderMgrNew()});
+// ---------- manager mode: series, team principals, job offers ----------
+const serOfTeam=t=>['FRL','F2','FDL'].find(s=>teamsOf(s).includes(t))||'FRL';
+const MS=()=>serOfTeam(CS.my);
+const MSC={FRL:1,F2:.45,FDL:.25},msc=()=>MSC[MS()]||1;
+const JCASH={F2:30,FDL:18};
+const startCash=t=>{const s=serOfTeam(t);return s==='FRL'?(CASH0[t]||70):JCASH[s]};
+function ensureAreas(ser){for(const k of teamsOf(ser)){const X=CS.teams[k];if(!X)continue;if(!X.a){X.a=mkAreas(X.car);X.car=overall(X.a)}if(X.cash==null)X.cash=startCash(k)}}
+const devSers=()=>[...new Set(['FRL',MS()])];
+const TPREP={FRL:[55,85],F2:[40,70],FDL:[30,60]};
+function tpGen(ser,rep){const nats=Object.keys(NP),nat=nats[rnd(nats.length)],[F,L]=NP[nat],R=TPREP[ser]||TPREP.FRL;
+ return {id:'tp'+Math.random().toString(36).slice(2,8),n:F[rnd(F.length)]+' '+L[rnd(L.length)],nat,age:36+rnd(24),rep:Math.round(rep!=null?rep:R[0]+Math.random()*(R[1]-R[0])),sec:60,yrs:rnd(5),w:0,t:0}}
+function tpInit(){if(CS.tps)return;CS.tps={};for(const s of ['FRL','F2','FDL'])for(const t of teamsOf(s))if(t!==CS.my)CS.tps[t]=tpGen(s);
+ CS.tpfa=Array.from({length:6},()=>tpGen(pick(['FRL','F2','F2','FDL'])));tpExp()}
+function tpExp(){CS.tpx={};for(const s of ['FRL','F2','FDL'])for(const t of teamsOf(s))CS.tpx[t]=teamsOf(s).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).indexOf(t)+1}
+const tpLvl=t=>{const s=serOfTeam(t),n=teamsOf(s).length,rk=carRank(t);return {FRL:56,F2:40,FDL:22}[s]+Math.round((n-rk)/Math.max(1,n-1)*16)};
+const serLv={FDL:0,F2:1,FRL:2};
+function tpFill(t,M,depth){const s=serOfTeam(t);let P=(CS.tpfa||[]).map(x=>({x,sc:x.rep+Math.random()*10,from:null}));
+ if(s!=='FDL'&&(depth||0)<2)for(const k in CS.tps){const x=CS.tps[k];if(k===CS.my||!x)continue;const ks=serOfTeam(k);if(serLv[ks]<serLv[s]&&x.rep>=TPREP[s][0]+8)P.push({x,sc:x.rep+4+Math.random()*10,from:k})}
+ P.sort((a,b)=>b.sc-a.sc);let c=P[0];
+ if(!c||c.x.rep<TPREP[s][0]-12){const g=tpGen(s);M&&M.push(`${tn(t)} appoint ${g.n} (${g.nat}) as their new team principal`);CS.tps[t]=Object.assign(g,{yrs:0,sec:60});return}
+ if(c.from){CS.tps[t]=Object.assign(c.x,{yrs:0,sec:62});M&&M.push(`${tn(t)} hire ${c.x.n} from ${tn(c.from)} as their team principal`);delete CS.tps[c.from];tpFill(c.from,M,(depth||0)+1)}
+ else{CS.tpfa=CS.tpfa.filter(z=>z!==c.x);CS.tps[t]=Object.assign(c.x,{yrs:0,sec:60});M&&M.push(`${tn(t)} appoint ${c.x.n} as their new team principal`)}}
+function tpRep(){const b=CS.boss;if(b.rep==null)b.rep={FRL:52,F2:38,FDL:28}[MS()];return b.rep}
+// end of season: judge every principal, fire some, and see who wants you
+function tpSeasonEnd(rec,objR,M){tpInit();const vac=[];if(!CS.tpx)tpExp();
+ for(const s of ['FRL','F2','FDL']){const R=rec[s];if(!R)continue;for(const t of teamsOf(s)){const pos=R.t.findIndex(x=>x[0]===t)+1;if(!pos)continue;const ex=CS.tpx[t]||pos,d=ex-pos;
+  if(t===CS.my){const b=CS.boss;tpRep();b.rep=clamp(b.rep+d*2.2+(pos===1?8:0)+objR.filter(o=>o.met).length*2-objR.filter(o=>!o.met).length*1.5+(s==='FRL'?1:0),5,99);(b.car=b.car||[]).push({y:CS.season,t,s,pos});continue}
+  const x=CS.tps[t];if(!x){vac.push(t);continue}x.age++;x.yrs++;x.rep=clamp(Math.round(x.rep+d*1.3+(pos===1?4:0)),15,98);x.sec=clamp((x.sec??60)+d*7+(pos===1?12:0)-4+(x.yrs<=1?6:0));if(pos===1)x.t=(x.t||0)+1;
+  if(x.age>=66&&Math.random()<.45){M.push(`${tn(t)} team principal ${x.n} retires at ${x.age}`);delete CS.tps[t];vac.push(t)}
+  else if(x.sec<28&&Math.random()<.75){M.push(`${tn(t)} sack team principal ${x.n} after finishing ${ord(pos)} (expected ${ord(ex)})`);delete CS.tps[t];CS.tpfa.push(Object.assign(x,{rep:clamp(x.rep-4),sec:60}));vac.push(t)}}}
+ for(const d of Object.values(CS.drv))if(d.ser==='RET'&&d.retY===CS.season&&d.age>=29&&!d.tpDone&&Math.random()<.3){d.tpDone=1;const g=tpGen('F2',clamp(Math.round(40+(d.r[0]-70)*.8+Math.random()*8),30,72));g.n=d.n;g.nat=d.nat;g.age=d.age;g.ex=d.id;CS.tpfa.push(g);M.push(`Former driver ${d.n} is looking for a job as a team principal`)}
+ CS.tpfa.sort((a,b)=>b.rep-a.rep);CS.tpfa=CS.tpfa.filter(x=>x.age<68).slice(0,14);
+ // offers for you
+ const rep=tpRep(),cur=CS.my,lv=t=>serLv[serOfTeam(t)]*100+(20-carRank(t)),better=t=>lv(t)>lv(cur),jobs=[];
+ for(const t of vac)if((CS.sacked||better(t))&&rep>=tpLvl(t))jobs.push({t,vac:1});
+ for(const s of ['FRL','F2','FDL'])for(const t of teamsOf(s))if(t!==cur&&!vac.includes(t)&&better(t)&&rep>=tpLvl(t)+12&&Math.random()<.3)jobs.push({t,vac:0});
+ jobs.sort((a,b)=>lv(b.t)-lv(a.t));const J=jobs.slice(0,3);
+ for(const t of vac)if(!J.some(j=>j.t===t))tpFill(t,M);
+ return J}
+function tpFillOpen(M){for(const t of (CS.off&&CS.off.jobs||[]).filter(j=>j.vac).map(j=>j.t))if(!CS.tps[t])tpFill(t,M);if(CS.off)CS.off.jobs=[]}
+function switchTeam(t){const old=CS.my,M=[],was=CS.sacked;
+ if(CS.tps[t]){const x=CS.tps[t];delete CS.tps[t];CS.tpfa.push(Object.assign(x,{sec:60}));M.push(`${tn(t)} part ways with team principal ${x.n}`)}
+ for(const d of teamDrivers(old))delete CS.hap[d.id];
+ CS.my=t;CS.sacked=false;tpFill(old,M);
+ const s=MS(),T=CS.teams[t];ensureAreas(s);if(T.cash==null)T.cash=startCash(t);
+ const lv=s==='FRL'?2:1;CS.fac={fac:lv,wt:lv,sim:lv,aca:1};CS.facB=[];CS.proj=[];CS.rd=0;CS.stPool=null;
+ const sl=s==='FRL'?3:s==='F2'?2:1;CS.staff={td:staffGen('td',sl),re:staffGen('re',sl),hs:staffGen('hs',sl)};
+ CS.board=60;CS.tmor=65;CS.tmrel=60;CS._tension=0;CS.prio='eq';CS.hap={};teamDrivers(t).forEach(d=>CS.hap[d.id]=60);
+ CS.trep=s==='FRL'?clamp(85-(carRank(t)-1)*7):clamp((s==='F2'?65:55)-(carRank(t)-1)*6);CS.spons=[];CS.spOff=spOffers();CS.mobj=mgrObjectives();
+ for(const d of Object.values(CS.drv))if(d.exMine)delete d.exMine;
+ CS.boss.since=CS.season+1;(CS.boss.teams=CS.boss.teams||[]).push({y:CS.season+1,t});
+ M.unshift(was?`${bossName()} bounces back as the new team principal of ${tn(t)}`:`${bossName()} leaves ${tn(old)} to take over as team principal of ${tn(t)}${s!==serOfTeam(old)?' in '+sName(s):''}`);
+ M.forEach(x=>{addNews(x,'market');if(CS.off&&CS.off.moves)CS.off.moves.push(x)});tpFillOpen([]);csave()}
+function jobsCard(){const J=CS.off&&CS.off.jobs||[];if(!J.length)return '';
+ return `<div class="card" style="margin:14px 0;border-color:var(--warn)"><h3>${CS.sacked?'Other teams want you':'Job offers'}</h3><p class="muted" style="margin:0 0 8px">${CS.sacked?'You’ve lost your job, but your reputation ('+Math.round(tpRep())+') still counts for something.':'Your success has been noticed. Your reputation: '+Math.round(tpRep())+'.'} Taking a job means leaving ${esc(tn(CS.my))}: the new team’s drivers, car, money and staff become yours.</p>
+ ${J.map(j=>{const s=serOfTeam(j.t),T=CS.teams[j.t];return `<div class="sess"><div><b><i class="sw" style="background:${tcol(j.t)}"></i>${esc(tn(j.t))}</b> · ${esc(sName(s))}<br><span class="muted">Car ${ord(carRank(j.t))} fastest of ${teamsOf(s).length} · budget ${money(T.cash!=null?T.cash:startCash(j.t))} · ${teamDrivers(j.t).map(d=>esc(d.n)).join(', ')||'no drivers signed'}${j.vac?'':' · they’ll sack their current principal for you'}</span></div><div><button class="btn" data-m="job:${j.t}">Accept</button></div></div>`}).join('')}
+ ${CS.sacked?'':'<button class="btn sec" data-m="jobno">Turn them all down</button>'}</div>`}
+function tpTab(){tpInit();const rep=tpRep(),row=(t)=>{const me=t===CS.my,x=me?null:CS.tps[t];return `<div class="sess" ${me?'style="background:rgba(255,43,63,.16)"':''}><div><b><i class="sw" style="background:${tcol(t)}"></i>${esc(tn(t))}</b><br><span class="muted">${me?`<b>${esc(bossName())}</b> (you) · reputation ${Math.round(rep)}`:x?`${esc(x.n)} · ${esc(x.nat)} · age ${x.age} · reputation ${x.rep} · ${x.yrs?x.yrs+' season'+(x.yrs>1?'s':''):'new'}${x.t?' · '+x.t+' title'+(x.t>1?'s':''):''}${x.ex?' · former driver':''} · job security ${x.sec<35?'<b style="color:var(--acc)">shaky</b>':x.sec<55?'fair':'solid'}`:'vacant'}</span></div></div>`};
+ return `<div class="card" style="margin-bottom:12px"><h3>Your reputation: ${Math.round(rep)}</h3><p class="muted" style="margin:0">Beat expectations and win titles to raise it. Teams with a vacancy look at principals with enough reputation: roughly ${tpLvl(teamsOf('FDL')[0]||CS.my)}+ for FDL, ${teamsOf('F2').length?TPREP.F2[0]:40}+ for F2 and ${56}+ for the FRL (more for the top teams). Very successful principals sometimes get poached even when there’s no vacancy.</p></div>
+ <div class="grid2">${['FRL','F2','FDL'].filter(s=>teamsOf(s).length).map(s=>`<div class="card"><h3>${esc(sName(s))}</h3>${teamsOf(s).slice().sort((a,b)=>carRank(a)-carRank(b)).map(row).join('')}</div>`).join('')}
+ <div class="card"><h3>Out of work</h3>${(CS.tpfa||[]).map(x=>`<div class="sess"><div><b>${esc(x.n)}</b> <span class="muted">${esc(x.nat)} · age ${x.age}</span><br><span class="muted">reputation ${x.rep}${x.ex?' · former driver':''}${x.t?' · '+x.t+' title'+(x.t>1?'s':''):''}</span></div></div>`).join('')||'<p class="muted">Nobody available.</p>'}</div></div>`}
+function mgrSkipRound(){let n=0;while(CS.round<10&&MS()==='FDL'&&!FDLR.includes(CS.round)&&n++<10){const r=CS.round,x=Math.random(),wx=r===9||isIndoor(r)?'dry':x<.12?'wet':x<.24?'mixed':'dry';
+  for(const s of ['FRL','F2']){if(s!=='FRL'&&CS.noJr)continue;const q=quickRace(s,wx);CS.res[s][r]=q;applyResult(s,q);newsFor(s,q)}
+  paddockRound(CS.res.FRL[r]);crossRound();
+  for(const s of devSers())for(const k of teamsOf(s))if(k!==CS.my){const X=CS.teams[k];if(!X.a)continue;const a=AREAS[rnd(AREAS.length)][0];X.a[a]=clamp(X.a[a]+(.4+Math.random()*.8)*(CASH0[k]||70)/95*tpF(k),40,99);X.car=overall(X.a)}
+  CS.round++;CS.wk=null}
+ csave();if(CS.round>=10)mgrSeasonEnd();else openMgr()}
+const tpF=k=>{const x=CS.tps&&CS.tps[k];return x?.85+x.rep/400:1};
+
+document.addEventListener('click',e=>{const b=e.target.closest('#offB [data-m^="job"]');if(b&&CS&&CS.mode==='mgr')mgrClick(e)});
 // ---------- money & people ----------
-function demand(d){return Math.max(.5,Math.round(salary('FRL',d.r[0]+2)*(d.age<23?.8:1)*10)/10)}
-function buyout(d){if(d.ser==='FRL'&&d.team&&d.team!==CS.my)return +(d.sal*(d.con+1)*.8+2).toFixed(1);return d.ser==='F2'||d.ser==='FDL'?.5:0}
+function demand(d){return Math.max(MS()==='FRL'?.5:.1,Math.round(salary(MS(),d.r[0]+2)*(d.age<23?.8:1)*10)/10)}
+function buyout(d){if(d.ser===MS()&&MS()!=='FRL'&&d.team&&d.team!==CS.my)return +((d.sal||0)*(d.con+1)*.8+2*msc()).toFixed(2);if(d.ser==='FRL'&&d.team&&d.team!==CS.my)return +(d.sal*(d.con+1)*.8+2).toFixed(1);return (d.ser==='F2'||d.ser==='FDL')&&d.team?+(.5*msc()).toFixed(2):0}
 const payoff=x=>+((x.sal||0)*(x.con+1)*.5).toFixed(1);
 function willing(d,offer,yrs){return willingT(d,CS.my,offer,yrs)+(CS.boss&&CS.boss.bg==='drv'?.04:0)}
-function willingT(d,t,offer,yrs){const P=persona(d),rk=carRank(t),n=teamsOf('FRL').length,ratio=offer/demandFor(d,t),own=t===CS.my?(d.team===CS.my||!!d.exMine):d.team===t;
+function willingT(d,t,offer,yrs){const P=persona(d),rk=carRank(t),n=teamsOf(serOfTeam(t)).length,ratio=offer/demandFor(d,t),own=t===CS.my?(d.team===CS.my||!!d.exMine):d.team===t;
  let s=1+(ratio-1)*(P.p.includes('money')?1.6:P.p.includes('win')?.6:1);
  s+=((n/2+.5-rk)/n)*(P.p.includes('win')?.5:.2);
  if(P.p.includes('sec'))s+=yrs>=3?.12:yrs===2?.05:-.08;else if(d.age<24&&yrs>=3)s-=.03;
@@ -2874,21 +2947,21 @@ function willingT(d,t,offer,yrs){const P=persona(d),rk=carRank(t),n=teamsOf('FRL
  if(own&&t===CS.my)s+=((CS.hap[d.id]||60)-55)/150;
  s+=((t===CS.my?CS.trep:85-(rk-1)*7)-50)/250;if(d.ser==='F2'||d.ser==='FDL')s+=.12;if(d.ser==='FA')s+=.06;if(d.age>=33)s+=yrs<=2?.05:-.05;return s}
 const wants=(t,d)=>val(d)>=CS.teams[t].car-14;
-function pitch(d,offer,yrs){const P=persona(d),rk=carRank(CS.my),n=teamsOf('FRL').length,mate=teamDrivers(CS.my).filter(x=>x.id!==d.id).sort((a,b)=>b.r[0]-a.r[0])[0];
+function pitch(d,offer,yrs){const P=persona(d),rk=carRank(CS.my),n=teamsOf(MS()).length,mate=teamDrivers(CS.my).filter(x=>x.id!==d.id).sort((a,b)=>b.r[0]-a.r[0])[0];
  return [['Car',rk<=2?'front-running':rk<=Math.ceil(n/2)?'midfield':'at the back',rk<=Math.ceil(n/2)],['Salary',Math.round(offer/demandFor(d)*100)+'% of what they’re asking',offer>=demandFor(d)],['Length',yrs+' season'+(yrs>1?'s':'')+(P.p.includes('sec')?(yrs>=3?': they like the security':': they want longer'):''),!P.p.includes('sec')||yrs>=2],['Role',mate&&mate.r[0]>d.r[0]+2?'second to '+mate.n:'team leader',!(mate&&mate.r[0]>d.r[0]+2)]]}
 function scout(d){const g=Math.max(0,d.pot-d.r[0]);if(d.age>=28)return 'at peak age';if(CS.fac&&CS.fac.aca>=3)return 'potential '+Math.round(d.pot);const lo=Math.round(d.pot-4-rnd(2)),hi=Math.round(d.pot+3);return g<2?'near full potential':`potential ${lo}–${hi}`}
 function teamFactors(d){const T=CS.teams[d.team];if(T&&!T.a&&T.rel)return {dnfP:clamp(.015+(90-T.rel)*.0025,.01,.12)};if(!T||!T.a)return {};const a=T.a,o=T.car;
  return {vtopF:1+((a.eng+a.str)/2-o)*.0015,gripF:1+((a.aero+a.cor+a.grp)/3-o)*.0015,brkF:1+(a.brk-o)*.002,tyreF:1-(a.tyr-o)*.006,dnfP:clamp(.015+(90-a.rel)*.0025,.01,.12)}}
 function mBonus(d,q){if(d.team!==CS.my)return 0;const w=CS.wk||{};let b=CS.staff.re.lvl*.001;if(w.prog==='setup'&&!q)b+=.003;if(w.prog==='quali'&&q)b+=.004;if(CS.prio!=='eq')b+=d.id===CS.prio?.003:-.003;return b}
-function entryM(d,q,comp){const e=entry(d,'FRL',mBonus(d,q),comp,q);e.fit=fitOf(d);if(d.team===CS.my&&CS.wk&&CS.wk.st)e.style=CS.wk.st[d.id]||'norm';if(d.team===CS.my){e.pitF=(CS.boss&&CS.boss.bg==='str'?.94:1)*(1.1-.05*CS.staff.hs.lvl);e.tyreF=(e.tyreF||1)*((CS.wk&&CS.wk.prog==='long')?.92:1)}return e}
-function applySign(d,yrs,offer,repId){const T=myT(),moves=[],own=d.team===CS.my&&d.ser==='FRL',from=d.ser,ft=d.team;
+function entryM(d,q,comp){const e=entry(d,SER[d.ser]?d.ser:MS(),mBonus(d,q),comp,q);e.fit=fitOf(d);if(d.team===CS.my&&CS.wk&&CS.wk.st)e.style=CS.wk.st[d.id]||'norm';if(d.team===CS.my){e.pitF=(CS.boss&&CS.boss.bg==='str'?.94:1)*(1.1-.05*CS.staff.hs.lvl);e.tyreF=(e.tyreF||1)*((CS.wk&&CS.wk.prog==='long')?.92:1)}return e}
+function applySign(d,yrs,offer,repId){const T=myT(),moves=[],own=d.team===CS.my&&d.ser===MS(),from=d.ser,ft=d.team;
  T.cash-=buyout(d);
  if(repId){const x=CS.drv[repId];T.cash-=payoff(x);release(x,moves,`${x.n} is released by ${tn(CS.my)}`);CS.tmor=clamp(CS.tmor-4)}
  if(!own&&d.ser!=='FA')d.fs=d.ser;
- delete d.exMine;d.ser='FRL';d.team=CS.my;d.con=yrs-1;d.sal=offer;d.fa=0;CS.hap[d.id]=own?clamp((CS.hap[d.id]||60)+8):70;
+ delete d.exMine;d.ser=MS();d.team=CS.my;d.con=yrs-1;d.sal=offer;d.fa=0;CS.hap[d.id]=own?clamp((CS.hap[d.id]||60)+8):70;
  moves.push(own?`${d.n} signs a ${yrs}-season contract extension with ${tn(CS.my)}`:(from==='F2'||from==='FDL')?`Promoted: ${d.n} moves up from ${sName(from)} to ${tn(CS.my)}`:from==='FRL'?`Transfer: ${d.n} leaves ${tn(ft)} for ${tn(CS.my)}`:`${d.n} signs for ${tn(CS.my)}`);
  if(!own)CS.signed.push(d.n);fillSeats(moves);moves.forEach(m=>addNews(m,'market'));csave()}
-function negotiate(id){const d=CS.drv[id],own=d.team===CS.my&&d.ser==='FRL',dem=demandFor(d),P=persona(d),no=refuses(d),buy=buyout(d),full=!own&&teamDrivers(CS.my).length>=2;let yrs=d.age>30?1:2,pct=100;
+function negotiate(id){const d=CS.drv[id],own=d.team===CS.my&&d.ser===MS(),dem=demandFor(d),P=persona(d),no=refuses(d),buy=buyout(d),full=!own&&teamDrivers(CS.my).length>=2;let yrs=d.age>30?1:2,pct=100;
  const off=()=>Math.round(dem*pct/10)/10;
  $('#ivB').innerHTML=`<h3>${own?'Contract extension':'Contract offer'}: ${esc(d.n)}</h3><p class="muted" style="margin:0">${esc(d.nat)} · age ${d.age} · rating ${ovr(d)} · ${scout(d)} · ${d.ser==='FA'?'free agent':sName(d.ser)+(d.team?' · '+esc(tn(d.team)):'')}</p>
  <p style="margin:6px 0">What matters to ${esc(d.n.split(' ')[0])}: <b>${P.p.map(x=>PRI[x]).join(' and ')}</b>${P.amb>.6?' · very ambitious':''}</p>${no?`<p class="err">${esc(no)}</p>`:''}
@@ -2903,21 +2976,23 @@ function negotiate(id){const d=CS.drv[id],own=d.team===CS.my&&d.ser==='FRL',dem=
  $('#ngGo').onclick=()=>{const key=CS.season*100+CS.round,rep=full?$('#ngR').value:null,cost=buy+(rep?payoff(CS.drv[rep]):0);
   if(d.no===key){$('#ngM').textContent=`${d.n} has already turned you down this round. Try again after the next race.`;return}
   if(cost>myT().cash+20){$('#ngM').textContent='The team can’t afford that right now.';return}
-  const mys=willing(d,off(),yrs)+(Math.random()-.5)*.1,riv=(CS.off&&(d.ser==='FA'||d.ser==='F2'||d.exMine))?teamsOf('FRL').filter(t=>t!==CS.my&&teamDrivers(t).length<2&&wants(t,d)).map(t=>{const o=Math.round(demandFor(d,t)*(.95+Math.random()*.15)*10)/10,y=1+rnd(3);return {t,o,y,s:willingT(d,t,o,y)}}).filter(x=>x.s>=.95).sort((a,b)=>b.s-a.s):[];
+  const mys=willing(d,off(),yrs)+(Math.random()-.5)*.1,riv=(CS.off&&MS()==='FRL'&&(d.ser==='FA'||d.ser==='F2'||d.exMine))?teamsOf('FRL').filter(t=>t!==CS.my&&teamDrivers(t).length<2&&wants(t,d)).map(t=>{const o=Math.round(demandFor(d,t)*(.95+Math.random()*.15)*10)/10,y=1+rnd(3);return {t,o,y,s:willingT(d,t,o,y)}}).filter(x=>x.s>=.95).sort((a,b)=>b.s-a.s):[];
   if(riv.length&&riv[0].s>mys){const x=riv[0];delete d.exMine;if(d.ser!=='FA')d.fs=d.ser;d.ser='FRL';d.team=x.t;d.con=x.y-1;d.sal=x.o;d.fa=0;const t=`${d.n} chooses ${tn(x.t)} over ${tn(CS.my)}`;CS.off.moves.push(t);addNews(t,'market');$('#ngM').textContent=`${d.n} picked ${tn(x.t)}’s offer (${money(x.o)} a season, ${x.y} season${x.y>1?'s':''}) over yours.`;$('#ngGo').disabled=true;csave();return}
   if(mys<1){d.no=key;if(own)CS.hap[d.id]=clamp((CS.hap[d.id]||60)-3);$('#ngM').textContent=`${d.n} turns the offer down.`;csave();return}
   applySign(d,yrs,off(),rep);$('#iv').classList.remove('on');renderMgr()};
  $('#ivB').onclick=null;$('#iv').classList.add('on')}
 // ---------- hub ----------
-const MT=[['ov','Overview'],['drv','Drivers'],['car','Car'],['fac','Facilities & staff'],['fin','Finances'],['stand','Standings'],['cal','Calendar'],['news','News'],['hist','Team history'],['lh','League history'],['hof','Hall of Fame'],['pod','Podcast']];
-function openMgr(){TMY=CS&&CS.hy||0;if(CS)setPTS(CS.season);renderMgr();go('hub');if(needCer())preSeason(()=>{renderMgr()})}
-function renderMgr(){const t=CS.my,T=myT(),ds=teamDrivers(t),sd=standings('FRL'),pos=sd.t.findIndex(x=>x[0]===t)+1,ci=CIRC[CS.round];
- $('#hubT').textContent=`${tn(t)} · ${CS.season}`;
+const MT=[['ov','Overview'],['drv','Drivers'],['car','Car'],['fac','Facilities & staff'],['fin','Finances'],['tps','Team principals'],['stand','Standings'],['cal','Calendar'],['news','News'],['hist','Team history'],['lh','League history'],['hof','Hall of Fame'],['pod','Podcast']];
+function openMgr(){TMY=CS&&CS.hy||0;if(CS&&CS.mode==='mgr'){tpInit();tpRep()}if(CS)setPTS(CS.season);renderMgr();go('hub');if(needCer())preSeason(()=>{renderMgr()})}
+function renderMgr(){const t=CS.my,T=myT(),ds=teamDrivers(t),sd=standings(MS()),pos=sd.t.findIndex(x=>x[0]===t)+1,ci=CIRC[CS.round];
+ $('#hubT').textContent=`${tn(t)}${MS()!=='FRL'?' ('+sName(MS())+')':''} · ${CS.season}`;
  let next;
- if(CS.sacked)next=`<div class="card"><h3>${esc(bossName())}: your time at ${esc(tn(t))} is over</h3><p class="muted">The board has replaced you. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`;
+ if(CS.sacked&&CS.off&&CS.off.jobs&&CS.off.jobs.length)next=`<div class="card"><h3>You’ve been replaced at ${esc(tn(t))}</h3><p class="muted">Pick one of your job offers to carry on.</p></div>`;
+ else if(CS.sacked)next=`<div class="card"><h3>${esc(bossName())}: your time at ${esc(tn(t))} is over</h3><p class="muted">The board has replaced you. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`;
  else if(CS.off)next=`<div class="card"><h3>${CS.season} offseason</h3><p class="muted">Sign two drivers, pick sponsors, plan upgrades and, if you want, rebrand the team. Then start the season.</p><p style="margin:6px 0">Drivers signed: <b>${ds.length} of 2</b> · free agency day ${(CS.off.fa||0)+1}</p><p class="muted" style="margin:0 0 8px">Rival teams with open seats are bidding for the same drivers. Each new day they may sign someone first; anyone still unsigned when the season starts goes to the remaining seats.</p><div class="btns"><button class="btn sec" data-m="faday">Next free agency day</button><button class="btn" data-m="start" ${ds.length<2?'disabled':''}>Start the ${CS.season+1} season</button><button class="btn sec" data-m="review">Season review</button></div></div>`;
+ else if(MS()==='FDL'&&!FDLR.includes(CS.round))next=`<div class="card"><h3>Round ${CS.round+1} of 10: ${esc(ci[0])}</h3><p class="muted">There’s no FDL race this weekend; the FRL and F2 race here. Your next race is at ${esc(CIRC[FDLR.find(x=>x>CS.round)][0])}.</p><button class="btn" data-m="skip">Skip to the next FDL race</button></div>`;
  else next=`<div class="card"><h3>Next: round ${CS.round+1} of 10</h3><p style="font-size:24px;margin:6px 0">${flagImg(CS.round,20)} <b>${esc(ci[0])}</b>${isIndoor(CS.round)?' <span class="dev">Indoor</span>':''} <span class="muted" style="font-size:16px">${esc(ci[1])}</span></p>${ds.length<2?'<p class="err">Sign a second driver before the next race.</p>':''}<button class="btn" data-m="wk" ${ds.length<2?'disabled':''}>Go to race weekend</button></div>`;
- $('#hubB').innerHTML=`<div class="grid2"><div class="card"><h3><i class="sw" style="background:${tcol(t)}"></i>${esc(tn(t))}</h3><div class="big"><div><b>${pos?ord(pos):'—'}</b><span>Constructors</span></div><div><b>${Math.round(T.car)}</b><span>Car · ${ord(carRank(t))} fastest</span></div><div><b style="color:${T.cash<0?'var(--acc)':'var(--warn)'}">${money(T.cash)}</b><span>Cash</span></div></div>
+ $('#hubB').innerHTML=`${CS.off?jobsCard():''}<div class="grid2"><div class="card"><h3><i class="sw" style="background:${tcol(t)}"></i>${esc(tn(t))}</h3><div class="big"><div><b>${pos?ord(pos):'—'}</b><span>${MS()==='FRL'?'Constructors':'Teams'}</span></div><div><b>${Math.round(T.car)}</b><span>Car · ${ord(carRank(t))} fastest</span></div><div><b style="color:${T.cash<0?'var(--acc)':'var(--warn)'}">${money(T.cash)}</b><span>Cash</span></div></div>
  <p class="muted" style="margin:0">Board confidence ${Math.round(CS.board)} · team morale ${Math.round(CS.tmor)} · reputation ${Math.round(CS.trep)}</p></div>${next}</div>
  <div class="tabs" style="margin-top:16px">${MT.map(([k,x])=>`<button class="${k===mTab?'on':''}" data-mtab="${k}">${x}</button>`).join('')}</div><div>${mBody()}</div>`;
  const ra=$('#mRen');if(ra)ra.oninput=()=>{}}
@@ -2929,26 +3004,27 @@ function myDriverCard(d){const h=CS.hap[d.id]||60,armed=CS._rel===d.id;
 function mBody(){const t=CS.my,T=myT(),ds=teamDrivers(t);
  if(mTab==='ov')return `${bossCard()}<div class="grid2"><div class="card"><h3>Board objectives</h3>${CS.mobj.map(o=>{const s=objStatus(o);return `<div class="sess"><div>${esc(o.txt)}<br><span class="muted">${esc(s.now)}</span></div><div><b style="color:${s.met?'var(--ok)':'var(--mut)'}">${s.met?'On track':'Not yet'}</b></div></div>`}).join('')}<p class="note">Each objective met at season end raises board confidence; each missed lowers it. Below 10, the board replaces you.</p></div>
   <div class="card"><h3>Driver line-up</h3>${ds.map(d=>`<div class="sess"><div><b>${pl(d.id,d.n)}</b><br><span class="muted">rating ${ovr(d)} · happiness ${Math.round(CS.hap[d.id]||60)}</span></div></div>`).join('')||'<p class="muted">No drivers signed.</p>'}${ds.length===2?`<p class="muted">Teammate relationship: ${Math.round(CS.tmrel)} ${CS.tmrel<35?'· tense':CS.tmrel>70?'· good':''}</p>`:''}</div></div>`;
- if(mTab==='drv'){const pool=Object.values(CS.drv).filter(d=>d.ser!=='RET'&&d.team!==t&&(mMk==='fa'?d.ser==='FA':mMk==='frl'?d.ser==='FRL':d.ser===mMk.toUpperCase())).sort((a,b)=>b.r[0]-a.r[0]);
+ if(mTab==='drv'){const MKS=MS()==='FRL'?[['fa','Free agents'],['f2','F2'],['fdl','FDL'],['frl','Other teams']]:MS()==='F2'?[['fa','Free agents'],['f2','Other F2 teams'],['fdl','FDL']]:[['fa','Free agents'],['fdl','Other FDL teams']];if(!MKS.some(x=>x[0]===mMk))mMk='fa';const pool=Object.values(CS.drv).filter(d=>d.ser!=='RET'&&d.team!==t&&(mMk==='fa'?d.ser==='FA':mMk==='frl'?d.ser==='FRL':d.ser===mMk.toUpperCase())).sort((a,b)=>b.r[0]-a.r[0]);
   return `<div class="grid2">${ds.map(myDriverCard).join('')}${ds.length<2?'<div class="card"><h3>Empty seat</h3><p class="muted">Pick a driver from the market below.</p></div>':''}</div>
-  <h3 class="sec2">Driver market</h3><p class="note">${mWin()?(CS.off?'Offseason free agency is open: sign, re-sign and release drivers now.':'Pre-season free agency is open until the first race.'):'The driver market is closed during the season. Negotiations, signings and releases open in the offseason free agency period.'}</p><div class="tabs">${[['fa','Free agents'],['f2','F2'],['fdl','FDL'],['frl','Other teams']].map(([k,x])=>`<button class="${k===mMk?'on':''}" data-mk="${k}">${x}</button>`).join('')}</div>
-  <div class="card">${pool.length?pool.map(d=>`<div class="sess"><div><b>${pl(d.id,d.n)}</b> <span class="muted">${esc(d.nat)} · ${d.age}</span><br><span class="muted">rating ${ovr(d)} · ${scout(d)} · ${d.exMine?'your driver · contract expired':d.team?esc(tn(d.team))+(d.ser==='FRL'?` · ${d.con?(d.con+1)+' seasons left':'final season'}`:''):'free agent'} · ${refuses(d)?'<b style="color:var(--acc)">not interested</b>':'asks '+money(demandFor(d))}${CS.off&&(d.ser==='FA'||d.ser==='F2')?(()=>{const n=teamsOf('FRL').filter(t=>t!==CS.my&&teamDrivers(t).length<2&&wants(t,d)).length;return n?` · <b style="color:var(--warn)">${n} rival team${n>1?'s':''} interested</b>`:''})():''}${buyout(d)?' · fee '+money(buyout(d)):''}</span></div><div><button class="btn sec" data-m="neg:${d.id}" ${mWin()?'':'disabled'}>Negotiate</button></div></div>`).join(''):'<p class="muted">Nobody here right now.</p>'}</div>`}
+  <h3 class="sec2">Driver market</h3><p class="note">${mWin()?(CS.off?'Offseason free agency is open: sign, re-sign and release drivers now.':'Pre-season free agency is open until the first race.'):'The driver market is closed during the season. Negotiations, signings and releases open in the offseason free agency period.'}</p><div class="tabs">${MKS.map(([k,x])=>`<button class="${k===mMk?'on':''}" data-mk="${k}">${x}</button>`).join('')}</div>
+  <div class="card">${pool.length?pool.map(d=>`<div class="sess"><div><b>${pl(d.id,d.n)}</b> <span class="muted">${esc(d.nat)} · ${d.age}</span><br><span class="muted">rating ${ovr(d)} · ${scout(d)} · ${d.exMine?'your driver · contract expired':d.team?esc(tn(d.team))+(d.ser==='FRL'?` · ${d.con?(d.con+1)+' seasons left':'final season'}`:''):'free agent'} · ${refuses(d)?'<b style="color:var(--acc)">not interested</b>':'asks '+money(demandFor(d))}${CS.off&&MS()==='FRL'&&(d.ser==='FA'||d.ser==='F2')?(()=>{const n=teamsOf('FRL').filter(t=>t!==CS.my&&teamDrivers(t).length<2&&wants(t,d)).length;return n?` · <b style="color:var(--warn)">${n} rival team${n>1?'s':''} interested</b>`:''})():''}${buyout(d)?' · fee '+money(buyout(d)):''}</span></div><div><button class="btn sec" data-m="neg:${d.id}" ${mWin()?'':'disabled'}>Negotiate</button></div></div>`).join(''):'<p class="muted">Nobody here right now.</p>'}</div>`}
  if(mTab==='car'){const max=1+Math.floor(CS.fac.fac/2);
-  return `<div class="grid2"><div class="card"><h3>Car performance · overall ${Math.round(T.car)}</h3><div class="attrs">${AREAS.map(([k,l])=>bar(l,T.a[k])).join('')}</div><p class="note">Rivals keep developing too. Ranked ${ord(carRank(t))} fastest of ${teamsOf('FRL').length}.</p></div>
+  return `<div class="grid2"><div class="card"><h3>Car performance · overall ${Math.round(T.car)}</h3><div class="attrs">${AREAS.map(([k,l])=>bar(l,T.a[k])).join('')}</div><p class="note">Rivals keep developing too. Ranked ${ord(carRank(t))} fastest of ${teamsOf(MS()).length}.</p></div>
   <div class="card"><h3>Upgrade projects (${CS.proj.length} of ${max})</h3>${CS.proj.map(p=>`<p class="nw">${esc(p.l)} · +${p.g.toFixed(1)} ${esc(AREAS.find(a=>a[0]===p.k)[1].toLowerCase())} · ${p.r} race${p.r>1?'s':''} to go</p>`).join('')||'<p class="muted">Nothing in development.</p>'}
-  <div class="form" style="margin-top:10px"><div class="f"><label for="mA">Area</label><select id="mA">${AREAS.map(([k,l])=>opt(k,l,'aero')).join('')}</select></div><div class="f"><label for="mP">Package</label><select id="mP">${PKG.map((p,i)=>opt(i,`${p[0]} · ${money(p[2])} · ${Math.max(1,p[3]-(CS.fac.fac>=4?1:0))} race${p[3]>1?'s':''}`,1)).join('')}</select></div></div>
+  <div class="form" style="margin-top:10px"><div class="f"><label for="mA">Area</label><select id="mA">${AREAS.map(([k,l])=>opt(k,l,'aero')).join('')}</select></div><div class="f"><label for="mP">Package</label><select id="mP">${PKG.map((p,i)=>opt(i,`${p[0]} · ${money(p[2]*msc())} · ${Math.max(1,p[3]-(CS.fac.fac>=4?1:0))} race${p[3]>1?'s':''}`,1)).join('')}</select></div></div>
   <button class="btn" data-m="proj" style="margin-top:10px" ${CS.proj.length>=max?'disabled':''}>Start project</button><p class="err" id="mPe"></p></div>
-  <div class="card"><h3>Next year’s car</h3><p class="muted">Money put into next season’s design lifts every area when the new car arrives. Invested so far: <b>${money(CS.rd)}</b></p><div class="btns"><button class="btn sec" data-m="rd:5">Invest ${money(5)}</button><button class="btn sec" data-m="rd:10">Invest ${money(10)}</button></div></div></div>`}
+  <div class="card"><h3>Next year’s car</h3><p class="muted">Money put into next season’s design lifts every area when the new car arrives. Invested so far: <b>${money(CS.rd)}</b></p><div class="btns">${[5,10].map(v=>{const c=+(v*msc()).toFixed(2);return `<button class="btn sec" data-m="rd:${c}">Invest ${money(c)}</button>`}).join('')}</div></div></div>`}
  if(mTab==='fac'){if(!CS.stPool){CS.stPool={};for(const[r]of ROLES)CS.stPool[r]=[0,1,2].map(()=>staffGen(r,1+rnd(5)))}
-  return `<div class="grid2"><div class="card"><h3>Facilities</h3>${FACS.map(([k,l,dsc])=>{const lv=CS.fac[k],b=CS.facB.includes(k);return `<div class="sess"><div><b>${l}</b> <span style="color:var(--warn)">${stars(lv)}</span><br><span class="muted">${dsc}${b?' · upgrade ready next season':''}</span></div><div>${lv<5&&!b?`<button class="btn sec" data-m="fac:${k}">Upgrade ${money((lv+1)*8)}</button>`:''}</div></div>`}).join('')}<p class="note">Facility upgrades are finished over the winter. Upkeep costs ${money(Object.values(CS.fac).reduce((a,b)=>a+b,0)*.15)} per race.</p></div>
+  return `<div class="grid2"><div class="card"><h3>Facilities</h3>${FACS.map(([k,l,dsc])=>{const lv=CS.fac[k],b=CS.facB.includes(k);return `<div class="sess"><div><b>${l}</b> <span style="color:var(--warn)">${stars(lv)}</span><br><span class="muted">${dsc}${b?' · upgrade ready next season':''}</span></div><div>${lv<5&&!b?`<button class="btn sec" data-m="fac:${k}">Upgrade ${money((lv+1)*8*msc())}</button>`:''}</div></div>`}).join('')}<p class="note">Facility upgrades are finished over the winter. Upkeep costs ${money(Object.values(CS.fac).reduce((a,b)=>a+b,0)*.15*msc())} per race.</p></div>
   <div class="card"><h3>Key staff</h3>${ROLES.map(([r,l,dsc])=>{const s=CS.staff[r];return `<div class="sess"><div><b>${l}</b>: ${esc(s.n)} <span style="color:var(--warn)">${stars(s.lvl)}</span><br><span class="muted">${dsc} · ${money(s.wage)} per race</span></div></div>`}).join('')}</div>
   <div class="card"><h3>Staff available</h3>${ROLES.map(([r,l])=>CS.stPool[r].map((s,i)=>`<div class="sess"><div><b>${esc(s.n)}</b> · ${l} <span style="color:var(--warn)">${stars(s.lvl)}</span><br><span class="muted">${money(s.wage)} per race · signing fee ${money(s.wage*10)}</span></div><div><button class="btn sec" data-m="hire:${r}:${i}">Hire</button></div></div>`).join('')).join('')}</div></div>`}
- if(mTab==='fin'){const inc=2+CS.spons.reduce((a,s)=>a+s.pr,0),cost=ds.reduce((a,d)=>a+(d.sal||0)/10,0)+Object.values(CS.staff).reduce((a,s)=>a+s.wage,0)+Object.values(CS.fac).reduce((a,b)=>a+b,0)*.15;
-  return `<div class="grid2"><div class="card"><h3>Per race</h3><div class="rnd"><span></span><span>Income (TV ${money(2)} + sponsors)</span><b>${money(inc)}</b></div><div class="rnd"><span></span><span>Costs (salaries, staff, facilities)</span><b>${money(cost)}</b></div><div class="rnd"><span></span><span>Balance</span><b style="color:${inc>=cost?'var(--ok)':'var(--acc)'}">${inc>=cost?'+':'−'}${money(Math.abs(inc-cost))}</b></div><p class="note">Prize money at season end depends on your constructors’ position: ${PRIZE.map((p,i)=>ord(i+1)+' '+money(p)).join(' · ')}.</p></div>
+ if(mTab==='fin'){const inc=2*msc()+CS.spons.reduce((a,s)=>a+s.pr,0),cost=ds.reduce((a,d)=>a+(d.sal||0)/10,0)+Object.values(CS.staff).reduce((a,s)=>a+s.wage,0)+Object.values(CS.fac).reduce((a,b)=>a+b,0)*.15*msc();
+  return `<div class="grid2"><div class="card"><h3>Per race</h3><div class="rnd"><span></span><span>Income (TV ${money(2*msc())} + sponsors)</span><b>${money(inc)}</b></div><div class="rnd"><span></span><span>Costs (salaries, staff, facilities)</span><b>${money(cost)}</b></div><div class="rnd"><span></span><span>Balance</span><b style="color:${inc>=cost?'var(--ok)':'var(--acc)'}">${inc>=cost?'+':'−'}${money(Math.abs(inc-cost))}</b></div><p class="note">Prize money at season end depends on your constructors’ position: ${PRIZE.slice(0,teamsOf(MS()).length).map((p,i)=>ord(i+1)+' '+money(p*msc())).join(' · ')}.</p></div>
   <div class="card"><h3>Sponsors (${CS.spons.length} of 3)</h3>${CS.spons.map(s=>`<p class="nw"><b>${esc(s.n)}</b> · ${esc(spTxt(s))}</p>`).join('')||'<p class="muted">No sponsors yet.</p>'}<h3 style="margin-top:12px">Offers</h3>${CS.spOff.map((s,i)=>`<div class="sess"><div><b>${esc(s.n)}</b><br><span class="muted">${esc(spTxt(s))}</span></div><div><button class="btn sec" data-m="sp:${i}" ${CS.spons.length>=3?'disabled':''}>Sign</button></div></div>`).join('')||'<p class="muted">New offers arrive each winter.</p>'}<p class="note">Sponsor names are invented for the game.</p></div>
   <div class="card"><h3>Recent races</h3>${(CS.ledger||[]).slice(0,10).map(l=>`<div class="rnd"><span class="muted">${l.y} R${l.r+1}</span><span>+${money(l.i)} / −${money(l.c)}</span><b>${money(l.cash)}</b></div>`).join('')||'<p class="muted">No races yet.</p>'}</div></div>`}
- if(mTab==='stand'){const s=hubSer||'FRL',sd=standings(s),rk=s==='FRL'?sd.d.map(([id,v],i)=>[CS.drv[id],v,i+1]).filter(x=>x[0]&&isRookie(x[0])):[];return `${rk.length?`<div class="card" style="margin-bottom:12px"><h3>Rookie of the Year race</h3>${rk.slice(0,4).map(([d,v,pos],i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm"><span>${pl(d.id,d.n)}</span><small>${esc(tn(d.team))} · ${ord(pos)} overall</small></span><span class="v">${v}</span></div>`).join('')}</div>`:''}<div class="tabs">${['FRL','F2','FDL'].map(x=>`<button class="${x===s?'on':''}" data-mhs="${x}">${sName(x)}</button>`).join('')}</div><div class="grid2"><div class="card"><h3>Drivers</h3>${sd.d.map(([id,v],i)=>{const d=CS.drv[id];return `<div class="row" ${d&&d.team===t?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm">${pl((id))}${i===0&&CS.cl&&CS.cl[CS.season+s+'d']===id?' <b style="color:var(--warn);font-size:12px">🏆 CHAMPION</b>':''}<small>${esc(d&&d.team?tn(d.team):'')}</small></span><span class="v">${v}</span></div>`}).join('')}</div><div class="card"><h3>Teams</h3>${sd.t.map(([x,v],i)=>`<div class="row" ${x===t?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm"><span><i class="sw" style="background:${tcol(x)}"></i>${esc(tn(x))}</span></span><span class="v">${v}</span></div>`).join('')}</div></div>`}
- if(mTab==='cal')return `<div class="card">${CIRC.map((c,i)=>{const rr=CS.res.FRL[i];let s='';if(rr){const mine=rr.o.map((x,k)=>[x,k]).filter(([x])=>x[1]===t).map(([x,k])=>`${esc(CS.drv[x[0]]?CS.drv[x[0]].tag:'')} ${x[2]?'DNF':'P'+(k+1)}`).join(', ');s=`Winner ${pl((rr.o[0][0]))} · ${mine}`}else if(i===CS.round&&!CS.off)s='<b>Next</b>';return `<div class="rnd"><span class="muted">R${i+1}</span><span>${flagImg(i,14)} ${esc(c[0])}${isIndoor(i)?' <small class="muted">indoor</small>':''}</span><span>${s}</span></div>`}).join('')}</div>`;
+ if(mTab==='stand'){const s=hubSer||MS(),sd=standings(s),rk=s==='FRL'?sd.d.map(([id,v],i)=>[CS.drv[id],v,i+1]).filter(x=>x[0]&&isRookie(x[0])):[];return `${rk.length?`<div class="card" style="margin-bottom:12px"><h3>Rookie of the Year race</h3>${rk.slice(0,4).map(([d,v,pos],i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm"><span>${pl(d.id,d.n)}</span><small>${esc(tn(d.team))} · ${ord(pos)} overall</small></span><span class="v">${v}</span></div>`).join('')}</div>`:''}<div class="tabs">${['FRL','F2','FDL'].map(x=>`<button class="${x===s?'on':''}" data-mhs="${x}">${sName(x)}</button>`).join('')}</div><div class="grid2"><div class="card"><h3>Drivers</h3>${sd.d.map(([id,v],i)=>{const d=CS.drv[id];return `<div class="row" ${d&&d.team===t?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm">${pl((id))}${i===0&&CS.cl&&CS.cl[CS.season+s+'d']===id?' <b style="color:var(--warn);font-size:12px">🏆 CHAMPION</b>':''}<small>${esc(d&&d.team?tn(d.team):'')}</small></span><span class="v">${v}</span></div>`}).join('')}</div><div class="card"><h3>Teams</h3>${sd.t.map(([x,v],i)=>`<div class="row" ${x===t?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm"><span><i class="sw" style="background:${tcol(x)}"></i>${esc(tn(x))}</span></span><span class="v">${v}</span></div>`).join('')}</div></div>`}
+ if(mTab==='cal')return `<div class="card">${CIRC.map((c,i)=>{const rr=CS.res[MS()][i];let s='';if(rr){const mine=rr.o.map((x,k)=>[x,k]).filter(([x])=>x[1]===t).map(([x,k])=>`${esc(CS.drv[x[0]]?CS.drv[x[0]].tag:'')} ${x[2]?'DNF':'P'+(k+1)}`).join(', ');s=`Winner ${pl((rr.o[0][0]))} · ${mine}`}else if(MS()==='FDL'&&!FDLR.includes(i))s='<span class="muted">no FDL race</span>';else if(i===CS.round&&!CS.off)s='<b>Next</b>';return `<div class="rnd"><span class="muted">R${i+1}</span><span>${flagImg(i,14)} ${esc(c[0])}${isIndoor(i)?' <small class="muted">indoor</small>':''}</span><span>${s}</span></div>`}).join('')}</div>`;
+ if(mTab==='tps')return tpTab();
  if(mTab==='news')return `<div class="card">${newsHTML(CS.news.slice(0,60))}</div>`;
  if(mTab==='hist')return teamHist(t);
  if(mTab==='hof')return hofTab();
@@ -2958,7 +3034,7 @@ function mBody(){const t=CS.my,T=myT(),ds=teamDrivers(t);
 function teamHist(t){const key=t==='MON'?'CAB':t;let h='<div class="grid2">';
  if(H[2015].t.some(x=>x[0]===key)||Object.keys(H).some(y=>H[y].t.some(x=>x[0]===key))){const ys=Object.keys(H).filter(y=>H[y].t.some(x=>x[0]===key)),best=Math.min(...ys.map(y=>H[y].t.findIndex(x=>x[0]===key)+1)),ti=(AT.tchamp.find(x=>x[0]===key)||[0,0])[1],wi=(AT.twins.find(x=>x[0]===key)||[0,0])[1],dr=[...new Set(ys.flatMap(y=>H[y].d.filter(x=>x[1]===key).map(x=>nm(x[0]))))];
   h+=`<div class="card"><h3>Official record ${t==='MON'?'as Cheese and Brawn (2009–2015)':'2007–2015'}</h3><div class="big"><div><b>${ys.length}</b><span>Seasons</span></div><div><b>${ti}</b><span>Titles</span></div><div><b>${wi}</b><span>Wins</span></div><div><b>${ord(best)}</b><span>Best finish</span></div></div><p class="muted">Drivers: ${dr.map(esc).join(', ')}</p><p class="note">Team podium totals weren’t in the supplied data.</p></div>`}
- const ps=CS.past.filter(r=>r.FRL.t.some(x=>x[0]===t)),pos=ps.map(r=>[r.y,r.FRL.t.findIndex(x=>x[0]===t)+1]),w=ps.reduce((a,r)=>a+((r.tw&&r.tw[t]&&r.tw[t].w)||0),0),p=ps.reduce((a,r)=>a+((r.tw&&r.tw[t]&&r.tw[t].p)||0),0),dr=[...new Set(ps.flatMap(r=>r.FRL.d.filter(x=>x[2]===t).map(x=>nmC(x[0]))))];
+ const S_=serOfTeam(t),ps=CS.past.filter(r=>r[S_]&&r[S_].t.some(x=>x[0]===t)),pos=ps.map(r=>[r.y,r[S_].t.findIndex(x=>x[0]===t)+1]),w=ps.reduce((a,r)=>a+((r.tw&&r.tw[t]&&r.tw[t].w)||0),0),p=ps.reduce((a,r)=>a+((r.tw&&r.tw[t]&&r.tw[t].p)||0),0),dr=[...new Set(ps.flatMap(r=>r[S_].d.filter(x=>x[2]===t).map(x=>nmC(x[0]))))];
  h+=`<div class="card"><h3>In this save</h3>${ps.length?`<div class="big"><div><b>${ps.length}</b><span>Seasons</span></div><div><b>${pos.filter(x=>x[1]===1).length}</b><span>Titles</span></div><div><b>${w}</b><span>Wins</span></div><div><b>${p}</b><span>Podiums</span></div><div><b>${ord(Math.min(...pos.map(x=>x[1])))}</b><span>Best finish</span></div></div>${pos.map(([y,q])=>`<div class="rnd"><span class="muted">${y}</span><span>Constructors</span><b>${ord(q)}</b></div>`).join('')}<p class="muted">Drivers: ${dr.map(esc).join(', ')}</p>`:'<p class="muted">No completed seasons yet.</p>'}${CS.signed&&CS.signed.length?`<p class="muted">Signed by you: ${[...new Set(CS.signed)].map(esc).join(', ')}</p>`:''}${(CS.renames||[]).map(r=>`<p class="muted">From ${r.y}: ${esc(r.from)} became ${esc(r.to)}</p>`).join('')}</div>`;
  if(CS.off&&!CS.sacked)h+=`<div class="card"><h3>Rebrand the team</h3><p class="muted">Costs ${money(5)}. The new name applies from next season; past records keep the name used at the time.</p><div class="f"><label for="mRen">New team name</label><input id="mRen" maxlength="28" autocomplete="off"></div><button class="btn sec" data-m="ren" style="margin-top:8px">Rebrand</button><p class="err" id="mRe"></p></div>`;
  return h+'</div>'}
@@ -2969,24 +3045,27 @@ function mgrClick(e){const b=e.target.closest('button');if(!b)return;const T=myT
  if(b.dataset.hof){HOFS=b.dataset.hof;renderMgr();return}
  if(b.dataset.pod){podAct(b.dataset.pod);return}
  const m=b.dataset.m;if(!m)return;const[a,x,y]=m.split(':');
- if(a==='wk')openMw();
+ if(a==='skip')mgrSkipRound();
+ else if(a==='job'){switchTeam(x);mTab='ov';openMgr()}
+ else if(a==='jobno'){const jm=[];tpFillOpen(jm);jm.forEach(z=>{addNews(z,'market');CS.off.moves.push(z)});csave();if(screen==='off')renderMgrOff();else renderMgr()}
+ else if(a==='wk')openMw();
  else if(a==='start')startSeasonMgr();
  else if(a==='faday')faDay();
  else if(a==='review'){renderMgrOff();go('off')}
  else if(a==='neg'){if(mWin())negotiate(x)}
  else if(a==='fav'){CS.prio=CS.prio===x?'eq':x;csave();renderMgr()}
  else if(a==='rel'){if(!mWin())return;if(CS._rel!==x){CS._rel=x;renderMgr();return}CS._rel=null;const d=CS.drv[x];T.cash-=payoff(d);const mv=[];release(d,mv,`${d.n} is released by ${tn(CS.my)}`);if(CS.prio===x)CS.prio='eq';CS.tmor=clamp(CS.tmor-5);mv.forEach(z=>addNews(z,'market'));csave();renderMgr()}
- else if(a==='proj'){const k=$('#mA').value,pk=PKG[+$('#mP').value];if(T.cash<pk[2]-20){$('#mPe').textContent='Not enough money for that package.';return}
+ else if(a==='proj'){const k=$('#mA').value,pk0=PKG[+$('#mP').value],pk=[pk0[0],pk0[1],+(pk0[2]*msc()).toFixed(2),pk0[3]];if(T.cash<pk[2]-20*msc()){$('#mPe').textContent='Not enough money for that package.';return}
   const g=pk[1]*(.8+.1*CS.staff.td.lvl)*((k==='aero'||k==='cor')?1+.05*CS.fac.wt:1)*Math.min(1,(100-T.a[k])/20);
   T.cash-=pk[2];CS.proj.push({k,g,r:Math.max(1,pk[3]-(CS.fac.fac>=4?1:0)),l:pk[0]+' '+AREAS.find(z=>z[0]===k)[1].toLowerCase()+' package'});csave();renderMgr()}
- else if(a==='rd'){const v=+x;if(T.cash<v-20)return;T.cash-=v;CS.rd+=v;csave();renderMgr()}
- else if(a==='fac'){const c=(CS.fac[x]+1)*8;if(T.cash<c-20)return;T.cash-=c;CS.facB.push(x);csave();renderMgr()}
+ else if(a==='rd'){const v=+x;if(T.cash<v-20*msc())return;T.cash-=v;CS.rd+=v;csave();renderMgr()}
+ else if(a==='fac'){const c=(CS.fac[x]+1)*8*msc();if(T.cash<c-20*msc())return;T.cash-=c;CS.facB.push(x);csave();renderMgr()}
  else if(a==='hire'){const s=CS.stPool[x][+y];T.cash-=s.wage*10;const old=CS.staff[x];CS.staff[x]=s;CS.stPool[x].splice(+y,1,old);addNews(`${tn(CS.my)} appoint ${s.n} as ${ROLES.find(r=>r[0]===x)[1].toLowerCase()}`,'paddock');csave();renderMgr()}
  else if(a==='sp'){if(CS.spons.length>=3)return;const s=CS.spOff.splice(+x,1)[0];CS.spons.push(s);addNews(`${s.n} sponsors ${tn(CS.my)}`,'paddock');csave();renderMgr()}
  else if(a==='ren'){const n=$('#mRen').value.trim();if(!n){$('#mRe').textContent='Enter a name.';return}if(Object.values(TEAMS).some(z=>z.n.toLowerCase()===n.toLowerCase())||Object.values(CS.tname).some(z=>z.toLowerCase()===n.toLowerCase())){$('#mRe').textContent='That name is already taken.';return}if(T.cash<-15){$('#mRe').textContent='Not enough money.';return}
   const old=tn(CS.my);T.cash-=5;CS.tname[CS.my]=n;if(CS.my==='CUS')TEAMS.CUS.n=n;CS.renames.push({y:CS.season+1,from:old,to:n});addNews(`${old} will race as ${n} from ${CS.season+1}`,'market');csave();renderMgr()}}
 // ---------- weekend ----------
-function openMw(){if(teamDrivers(CS.my).length<2)return;if(!CS.wk){const r=CS.round,x=Math.random();const wx=r===9||isIndoor(r)?'dry':x<.12?'wet':x<.24?'mixed':'dry';CS.wk={wx,prog:'',grid:null,qt:null,ty:{}};csave()}renderMw();go('wk')}
+function openMw(){if(teamDrivers(CS.my).length<2)return;if(MS()==='FDL'&&!FDLR.includes(CS.round))return;if(!CS.wk){const r=CS.round,x=Math.random();const wx=r===9||isIndoor(r)?'dry':x<.12?'wet':x<.24?'mixed':'dry';CS.wk={wx,prog:'',grid:null,qt:null,ty:{}};csave()}renderMw();go('wk')}
 function renderMw(){const w=CS.wk,ci=CIRC[CS.round],ds=teamDrivers(CS.my),lock=!!w.grid;
  $('#wkT').textContent=`Round ${CS.round+1} · ${ci[0]}`;
  const wxn={dry:'Dry',wet:'Wet all weekend',mixed:'Dry, with rain expected during the race'}[w.wx]+(ENV[CS.round].night?' · night race':'');
@@ -3000,7 +3079,7 @@ function renderMw(){const w=CS.wk,ci=CIRC[CS.round],ds=teamDrivers(CS.my),lock=!
  $('#mwPo').onchange=e=>{CS.prio=e.target.value;csave()};
  ds.forEach(d=>{const s=$('#ty_'+d.id);if(s)s.onchange=()=>{w.ty[d.id]=s.value;csave()};const st=$('#st_'+d.id);if(st)st.onchange=()=>{(w.st=w.st||{})[d.id]=st.value;csave()}})}
 function mwGrid(){const w=CS.wk,T=getT(CS.round),qw=w.wx==='mixed'?'dry':w.wx,qt={};
- for(const d of seriesDrivers('FRL'))qt[d.id]=SIM.soloLap(T,entryM(d,true,qw==='wet'?'W':'S'),qw,CS.diff)*(1+gauss()*.002);
+ for(const d of seriesDrivers(MS()))qt[d.id]=SIM.soloLap(T,entryM(d,true,qw==='wet'?'W':'S'),qw,CS.diff)*(1+gauss()*.002);
  w.qt=qt;w.grid=Object.keys(qt).sort((a,b)=>qt[a]-qt[b]);csave();renderMw()}
 function mwEntries(){const w=CS.wk;return w.grid.map(id=>{const d=CS.drv[id];return Object.assign(entryM(d,false,d.team===CS.my?(w.ty[d.id]||(w.wx==='wet'?'W':'M')):(w.wx==='wet'?'W':Math.random()<.4?'S':'M')),{player:false})})}
 function mwClick(e){const b=e.target.closest('[data-w]');if(!b)return;const a=b.dataset.w,w=CS.wk;
@@ -3009,10 +3088,10 @@ function mwClick(e){const b=e.target.closest('[data-w]');if(!b)return;const a=b.
  else if(a==='sim'){b.textContent='Simulating…';setTimeout(()=>{const r=SIM.create({T:getT(CS.round),laps:CS.laps,weather:w.wx,diff:CS.diff,entries:mwEntries()});SIM.run(r,1/30,5000);mgrAfterRace({order:r.order.map(c=>[c.code,c.team,c.dnf?1:0]),fast:r.fast&&r.fast.code})},30)}
  else if(a==='watch'){const mine=teamDrivers(CS.my).sort((x,y)=>w.grid.indexOf(x.id)-w.grid.indexOf(y.id));startRace({career:1,mgr:1,spectate:1,hl:CS.my,follow:mine[0].id,mode:'race',circ:CS.round,laps:CS.laps,wx:w.wx,diff:CS.diff,sc:'C',entries:mwEntries(),onDone:mgrAfterRace})}}
 function mgrAfterRace(res){const t=CS.my,T=myT(),r=CS.round,w=CS.wk,ci=CIRC[r][0];
- const lead0=r?standings('FRL').d[0][0]:null,rr={o:res.order,pole:w.grid[0],fl:res.fast,wx:w.wx};
- CS.res.FRL[r]=rr;applyResult('FRL',rr);newsFor('FRL',rr);
- for(const s of ['F2','FDL']){if(s==='FDL'&&!FDLR.includes(r)||CS.noJr)continue;const q=quickRace(s,w.wx);CS.res[s][r]=q;applyResult(s,q);newsFor(s,q)}
- if(r){const l1=standings('FRL').d[0][0];if(l1!==lead0)addNews(`${nmC(l1)} takes the lead of the championship`,'race')}paddockRound(CS.res.FRL[r]);crossRound();
+ const S_=MS(),lead0=r&&standings(S_).d[0]?standings(S_).d[0][0]:null,rr={o:res.order,pole:w.grid[0],fl:res.fast,wx:w.wx};
+ CS.res[S_][r]=rr;applyResult(S_,rr);newsFor(S_,rr);
+ for(const s of ['FRL','F2','FDL']){if(s===S_||(s!=='FRL'&&(CS.noJr||(s==='FDL'&&!FDLR.includes(r)))))continue;const q=quickRace(s,w.wx);CS.res[s][r]=q;applyResult(s,q);newsFor(s,q)}
+ if(r){const l1=standings(S_).d[0][0];if(l1!==lead0)addNews(`${nmC(l1)} takes the lead of the championship`,'race')}paddockRound(CS.res.FRL[r]);crossRound();
  const mine=rr.o.map((x,i)=>({x,i})).filter(o=>o.x[1]===t),lines=[];let pts=0,pod=0,inpts=0;
  for(const {x,i} of mine){const d=CS.drv[x[0]],p=x[2]?0:(PTS[i]||0);pts+=p;if(!x[2]&&i<3)pod++;if(p)inpts++;lines.push(`${d.n}: ${x[2]?'retired':'P'+(i+1)}${p?' (+'+p+')':''}`);
   let h=CS.hap[d.id]??60;h+=(60-h)*.1+(p?3:0)+(CS.prio==='eq'?0:d.id===CS.prio?1:-2);CS.hap[d.id]=clamp(h)}
@@ -3020,44 +3099,45 @@ function mgrAfterRace(res){const t=CS.my,T=myT(),r=CS.round,w=CS.wk,ci=CIRC[r][0
   if(!a.x[2]&&!b.x[2]&&Math.abs(a.i-b.i)<=2&&Math.min(a.i,b.i)<6&&CS.prio==='eq')CS.tmrel=clamp(CS.tmrel-6);else CS.tmrel=clamp(CS.tmrel+2);
   if(CS.tmrel<30&&!CS._tension){CS._tension=1;addNews(`Tension at ${tn(t)}: ${CS.drv[a.x[0]].n} and ${CS.drv[b.x[0]].n} are not getting along`,'paddock');CS.tmor=clamp(CS.tmor-3)}if(CS.tmrel>45)CS._tension=0}
  for(const d of teamDrivers(t))if((CS.hap[d.id]||60)<25&&d._unh!==CS.season){d._unh=CS.season;addNews(`${d.n} is unhappy at ${tn(t)}`,'paddock')}
- let inc=2,cost=0;for(const s of CS.spons){inc+=s.pr;if(s.c==='pts')inc+=s.b*inpts;if(s.c==='pod')inc+=s.b*pod}
- for(const d of teamDrivers(t))cost+=(d.sal||0)/10;for(const k in CS.staff)cost+=CS.staff[k].wage;for(const k in CS.fac)cost+=CS.fac[k]*.15;
+ if(mine.some(o=>o.i===0&&!o.x[2]))CS.boss.w=(CS.boss.w||0)+1;
+ let inc=2*msc(),cost=0;for(const s of CS.spons){inc+=s.pr;if(s.c==='pts')inc+=s.b*inpts;if(s.c==='pod')inc+=s.b*pod}
+ for(const d of teamDrivers(t))cost+=(d.sal||0)/10;for(const k in CS.staff)cost+=CS.staff[k].wage;for(const k in CS.fac)cost+=CS.fac[k]*.15*msc();
  T.cash+=inc-cost;(CS.ledger=CS.ledger||[]).unshift({y:CS.season,r,i:inc,c:cost,cash:T.cash});CS.ledger.length=Math.min(CS.ledger.length,30);
  const exp=carRank(t)*2-1,best=Math.min(...mine.map(o=>o.x[2]?99:o.i+1));CS.board=clamp(CS.board+clamp((exp-best)*.6,-4,4)-(T.cash<0?3:0));CS.tmor=clamp(CS.tmor+(best<=exp?2:-1));if(pod)CS.trep=clamp(CS.trep+pod);
  for(const p of CS.proj)p.r--;for(const p of CS.proj.filter(p=>p.r<=0)){T.a[p.k]=clamp(T.a[p.k]+p.g,40,99);addNews(`Upgrade delivered at ${tn(t)}: ${p.l} (+${p.g.toFixed(1)})`,'paddock')}CS.proj=CS.proj.filter(p=>p.r>0);T.car=overall(T.a);
  if(CS.board<30&&!pk().flags['bp'+CS.season]){pk().flags['bp'+CS.season]=1;addNews(`The board’s patience with the ${tn(t)} leadership is wearing thin`,'press',`Board confidence is down to ${Math.round(CS.board)}.`)}
- for(const k of teamsOf('FRL'))if(k!==t){const X=CS.teams[k],a=AREAS[rnd(AREAS.length)][0];X.a[a]=clamp(X.a[a]+(.4+Math.random()*.8)*(CASH0[k]||70)/95,40,99);X.car=overall(X.a)}
+ for(const s of devSers())for(const k of teamsOf(s))if(k!==t){const X=CS.teams[k];if(!X.a)continue;const a=AREAS[rnd(AREAS.length)][0];X.a[a]=clamp(X.a[a]+(.4+Math.random()*.8)*(CASH0[k]||70)/95*tpF(k),40,99);X.car=overall(X.a)}
  CS.round++;CS.wk=null;csave();
  $('#ivB').innerHTML=`<h3>${esc(ci)} result</h3>${lines.map(l=>`<p style="margin:4px 0">${esc(l)}</p>`).join('')}<p class="muted">Income ${money(inc)} · costs ${money(cost)} · cash ${money(T.cash)}<br>Board confidence ${Math.round(CS.board)} · team morale ${Math.round(CS.tmor)}</p><button class="btn" id="ivOk">Continue</button>`;
  $('#ivB').onclick=null;$('#iv').classList.add('on');
  $('#ivOk').onclick=()=>{$('#iv').classList.remove('on');celebrate(()=>mgrPress(()=>{if(CS.round>=10)mgrSeasonEnd();else openMgr()}))}}
-function mgrSeasonEnd(){const t=CS.my,T=myT(),R=seasonCore(()=>{tmSeasonEnd(true)}),rec=R.rec,cpos=rec.FRL.t.findIndex(x=>x[0]===t)+1;
+function mgrSeasonEnd(){const t=CS.my,T=myT(),R=seasonCore(()=>{tmSeasonEnd(true)}),rec=R.rec,cpos=(rec[MS()]||rec.FRL).t.findIndex(x=>x[0]===t)+1;
  const objR=CS.mobj.map(o=>Object.assign({txt:o.txt},objStatus(o)));
- const prize=(PRIZE[cpos-1]||8)||10;T.cash+=prize;let spb=0;for(const s of CS.spons)if(s.c==='pos'&&cpos<=s.pn){T.cash+=s.b;spb+=s.b}
+ const prize=+(((PRIZE[cpos-1]||8)||10)*msc()).toFixed(2);T.cash+=prize;let spb=0;for(const s of CS.spons)if(s.c==='pos'&&cpos<=s.pn){T.cash+=s.b;spb+=s.b}
  objR.forEach(o=>CS.board=clamp(CS.board+(o.met?10:-9)));
  CS.trep=clamp(CS.trep+(carRank(t)-cpos)*3+(cpos===1?5:0));
  CS.spons.forEach(s=>s.yrs--);CS.spons=CS.spons.filter(s=>s.yrs>0);
  for(const b of CS.facB)CS.fac[b]=Math.min(5,CS.fac[b]+1);CS.facB=[];
  for(const p of CS.proj)T.a[p.k]=clamp(T.a[p.k]+p.g,40,99);CS.proj=[];
- for(const k of teamsOf('FRL')){const X=CS.teams[k];for(const[a]of AREAS)X.a[a]=clamp(X.a[a]+(82-X.a[a])*.12+(k===t?CS.rd*.08:gauss()*1.2+((CASH0[k]||70)-85)*.03),40,99);X.car=overall(X.a)}
- CS.rd=0;for(const s of ['F2','FDL'])for(const k of teamsOf(s)){const X=CS.teams[k];X.car=Math.max(74,Math.min(86,Math.round(X.car+gauss()*1.5)))}
+ const DS=devSers();for(const s of DS){ensureAreas(s);for(const k of teamsOf(s)){const X=CS.teams[k];for(const[a]of AREAS)X.a[a]=clamp(X.a[a]+(82-X.a[a])*.12+(k===t?CS.rd/msc()*.08:gauss()*1.2+((CASH0[k]||70)-85)*.03+(tpF(k)-1)*4),40,99);X.car=overall(X.a)}}
+ CS.rd=0;for(const s of ['F2','FDL'])if(!DS.includes(s))for(const k of teamsOf(s)){const X=CS.teams[k];delete X.a;X.car=Math.max(74,Math.min(86,Math.round(X.car+gauss()*1.5+(tpF(k)-1)*3)))}
  CS.stPool=null;CS.spOff=spOffers();
- if(CS.board<=10||T.cash<-30){CS.sacked=true;addNews(`${tn(t)} part ways with team principal ${bossName()}`,'market')}
- paddockOff(R.moves);R.moves.forEach(m=>addNews(m,'market'));
- CS.off={stage:'mgr',moves:R.moves,objR,prize,spb,cpos,fa:0};csave();renderMgrOff();go('off')}
+ if(CS.board<=10||T.cash<-30*msc()){CS.sacked=true;addNews(`${tn(t)} part ways with team principal ${bossName()}`,'market')}
+ const J=tpSeasonEnd(rec,objR,R.moves);paddockOff(R.moves);R.moves.forEach(m=>addNews(m,'market'));
+ CS.off={stage:'mgr',moves:R.moves,objR,prize,spb,cpos,fa:0,jobs:J};csave();renderMgrOff();go('off')}
 function renderMgrOff(){const O=CS.off,rec=CS.past[CS.past.length-1];
  $('#offT').textContent=`${rec.y} offseason`;
  let h=`<div class="hero">${['FRL','F2','FDL'].filter(s=>rec[s]&&rec[s].d[0]).map(s=>`<div><span>${rec.y} ${sName(s)} champion</span><b>${pl((rec[s].d[0][0]))}</b></div>`).join('')}<div><span>Constructors’ champion</span><b>${esc(tn(rec.FRL.t[0][0]))}</b></div>${rec.roy?`<div><span>Rookie of the Year</span><b>${pl((rec.roy[0]))}</b></div>`:''}</div>
- <div class="card"><h3>${esc(tn(CS.my))}: ${ord(O.cpos)} in the constructors’ championship</h3><p class="muted" style="margin:4px 0">Prize money ${money(O.prize)}${O.spb?` · sponsor bonuses ${money(O.spb)}`:''} · cash now ${money(myT().cash)}</p>${O.objR.map(o=>`<p class="nw">${esc(o.txt)}: <b style="color:${o.met?'var(--ok)':'var(--acc)'}">${o.met?'achieved':'missed'}</b> <span>(${esc(o.now)})</span></p>`).join('')}<p class="muted">Board confidence ${Math.round(CS.board)}</p></div>
- ${CS.sacked?`<div class="card" style="margin-top:14px"><h3>The board has replaced you</h3><p class="muted">Results and finances fell short. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`:movesCard(O.moves,'Driver market')+`<button class="btn" id="offHq" style="margin:16px 0 30px">Go to team HQ</button>`}`;
+ <div class="card"><h3>${esc(tn(CS.my))}: ${ord(O.cpos)} in the ${MS()==='FRL'?'constructors’':esc(sName(MS()))+' teams’'} championship</h3><p class="muted" style="margin:4px 0">Prize money ${money(O.prize)}${O.spb?` · sponsor bonuses ${money(O.spb)}`:''} · cash now ${money(myT().cash)}</p>${O.objR.map(o=>`<p class="nw">${esc(o.txt)}: <b style="color:${o.met?'var(--ok)':'var(--acc)'}">${o.met?'achieved':'missed'}</b> <span>(${esc(o.now)})</span></p>`).join('')}<p class="muted">Board confidence ${Math.round(CS.board)}</p></div>
+ ${jobsCard()}${CS.sacked&&!(O.jobs&&O.jobs.length)?`<div class="card" style="margin-top:14px"><h3>The board has replaced you</h3><p class="muted">Results and finances fell short. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`:movesCard(O.moves,'Driver market')+`<button class="btn" id="offHq" style="margin:16px 0 30px">Go to team HQ</button>`}`;
  $('#offB').innerHTML=tmDecCard()+h;const g=$('#offHq');if(g){if(CS.tmDec){g.disabled=true;g.textContent='Make your decision above first'}g.onclick=()=>{mTab=teamDrivers(CS.my).length<2?'drv':'ov';openMgr()}}}
 function faDay(){const O=CS.off,M=[];O.fa=(O.fa||0)+1;
  for(const t of teamsOf('FRL').filter(t=>t!==CS.my).sort((a,b)=>CS.teams[b].car-CS.teams[a].car)){if(teamDrivers(t).length>=2||Math.random()>.65)continue;
-  const pool=Object.values(CS.drv).filter(d=>!d.player&&((d.ser==='FA'&&(d.fs==='FRL'||d.fs==='F2'||d.exMine))||(d.ser==='F2'&&d.age>=17))&&wants(t,d)).sort((a,b)=>val(b)-val(a));
+  const pool=Object.values(CS.drv).filter(d=>!d.player&&d.team!==CS.my&&((d.ser==='FA'&&(d.fs==='FRL'||d.fs==='F2'||d.exMine))||(d.ser==='F2'&&d.age>=17))&&wants(t,d)).sort((a,b)=>val(b)-val(a));
   for(const d of pool.slice(0,3)){const off=Math.round(demandFor(d,t)*(.95+Math.random()*.15)*10)/10,y=1+rnd(3);if(willingT(d,t,off,y)>=.95){const from=d.ser==='FA'?d.fs:d.ser,mine=d.exMine;delete d.exMine;if(d.ser!=='FA')d.fs=d.ser;d.ser='FRL';d.team=t;d.con=y-1;d.sal=off;d.fa=0;M.push(mine?`${d.n} leaves ${tn(CS.my)} and signs for ${tn(t)}`:from==='F2'?`Promoted: ${d.n} moves up from F2 to ${tn(t)}`:t==='SDR'?`${d.n} signs for Speed Demon Racing after a personal call from Wyatt Jones`:`${d.n} signs for ${tn(t)}`);break}}}
  if(!M.length)M.push(`Free agency day ${O.fa}: no new signings`);M.forEach(x=>{O.moves.push(x);addNews(x,'market')});csave();renderMgr()}
-function startSeasonMgr(){if(teamDrivers(CS.my).length<2||CS.tmDec)return;CS.season++;if(CS.boss)CS.boss.age++;CS.round=0;CS.res={FRL:[],F2:[],FDL:[]};CS.wk=null;CS.off=null;
- const m=[];tmPre(m);fillSeats(m);m.forEach(x=>addNews(x,'market'));for(const d of Object.values(CS.drv)){delete d.exMine;if(d.ser==='FA')d.fa=(d.fa||0)+1}CS.mobj=mgrObjectives();paddockPreview();CS.tmrel=60;CS._tension=0;
+function startSeasonMgr(){if(teamDrivers(CS.my).length<2||CS.tmDec)return;{const jm=[];tpFillOpen(jm);jm.forEach(x=>addNews(x,'market'))}CS.season++;if(CS.boss)CS.boss.age++;CS.round=0;CS.res={FRL:[],F2:[],FDL:[]};CS.wk=null;CS.off=null;
+ const m=[];tmPre(m);fillSeats(m);ensureAreas(MS());if(CS.tps)for(const s of ['FRL','F2','FDL'])for(const k of teamsOf(s))if(k!==CS.my&&!CS.tps[k])tpFill(k,m);tpExp();m.forEach(x=>addNews(x,'market'));for(const d of Object.values(CS.drv)){delete d.exMine;if(d.ser==='FA')d.fa=(d.fa||0)+1}CS.mobj=mgrObjectives();paddockPreview();CS.tmrel=60;CS._tension=0;
  for(const d of teamDrivers(CS.my))if(CS.hap[d.id]==null)CS.hap[d.id]=65;
  const ch=CS.drv[CS.champ];addNews(`The ${CS.season} season begins in Melbourne${ch&&ch.ser==='FRL'?` with ${ch.n} carrying #1`:''}`,'paddock');csave();mTab='ov';openMgr()}
 
@@ -3603,7 +3683,9 @@ function annTick(dt){const me0=RS.me,r=race,A=RS.ann||(RS.ann={t:0,msgN:0,evN:0,
 const PRI={win:'a winning car',money:'money',sec:'long-term security',lead:'being team leader',loyal:'loyalty to their team'};
 function persona(d){let h=7;for(const ch of d.id)h=(h*33+ch.charCodeAt(0))%9973;const ks=Object.keys(PRI),a=h%5,b=(a+1+(Math.floor(h/7)%4))%5;return {p:[ks[a],ks[b]],amb:Math.min(1,((h%97)/97)*.6+Math.max(0,d.r[0]-70)/40)}}
 function demandFor(d,t){t=t||CS.my;const P=persona(d),rk=carRank(t),prem=Math.max(0,rk-3)*.12*(.5+P.amb)*(P.p.includes('win')?1.4:1)*(P.p.includes('money')?1.15:1);return Math.round(demand(d)*(1+prem)*10)/10}
-function refuses(d){if(d.team===CS.my||d.exMine)return '';const P=persona(d),rk=carRank(CS.my),n=teamsOf('FRL').length;
+function refuses(d){if(d.team===CS.my||d.exMine)return '';const S=MS(),up=x=>d.ser===x||(d.ser==='FA'&&d.fs===x);
+ if(S!=='FRL'&&up('FRL'))return `${d.n} won’t drop down to ${sName(S)}.`;if(S==='FDL'&&up('F2'))return `${d.n} won’t drop down to FDL.`;if(S==='FDL'&&d.age>19)return `${d.n} is too old for FDL.`;if(S==='F2'&&d.age<15)return `${d.n} is too young for F2.`;if(S==='F2'&&d.age>=25)return `${d.n} has moved on from the junior series.`;if(S==='FRL'&&up('FDL'))return `${d.n} needs a season in F2 before the FRL.`;
+ const P=persona(d),rk=carRank(CS.my),n=teamsOf(S).length;
  if(d.r[0]>=86&&rk>=6&&P.amb>.45)return `${d.n} won’t consider a team this far down the grid.`;
  if(d.r[0]>=80&&rk>=n-1&&P.p.includes('win')&&P.amb>.55)return `${d.n} wants a car that can win and isn’t interested in your project yet.`;return ''}
 
@@ -3668,6 +3750,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:24,d:'December 19, 2026',t:'Manager Mode: start at the bottom, and team principals',items:['You can now start Manager Mode running an F2 or FDL team. Junior teams have small budgets and young drivers. Win and beat expectations to build your reputation.','If you’re successful enough, other teams will offer you their job, including teams in a higher series. You can take the offer or stay.','Every team now has its own team principal. They can get sacked for poor results or retire, and teams hire replacements from the principals who are out of work, including some former drivers. See the new Team principals tab.','If your board sacks you, you might still get offers from other teams instead of the save ending.','Team principals only exist in Manager Mode.']},
 {id:23,d:'December 19, 2026',t:'Daily Challenge',items:['New in the menu: a Daily Challenge. Every day everyone gets the same track, driver, car and weather. Set your best lap in 3 flying laps, as many tries as you like.','Beat the gold, silver and bronze times, keep your streak going, and tap Share my time to post your result in the group chat.','A new challenge starts at midnight Pacific time.']},
 {id:22,d:'December 19, 2026',t:'Packed trackside crowds',items:['Many more fans line the barriers now: thousands of them, several rows deep. Phones on Performance graphics get a slightly smaller crowd to keep the race smooth.']},
 {id:21,d:'December 19, 2026',t:'Tow trucks and trackside fans',items:['When a car retires on track, a tow truck comes out, hooks it up and drags it off to the side of the track, so it isn’t sitting in the way. You can still see the parked car for the rest of the race.','Fans now stand along the barriers around every circuit, and they jump and wave when the cars come past.']},
