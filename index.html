@@ -1319,45 +1319,76 @@ function dlyDate(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America
 function dlyNum(ds){return Math.round((Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10))-Date.UTC(2026,11,19))/864e5)+1}
 function dlyRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function dlyWith(rng,fn){const mr=Math.random;Math.random=rng;try{return fn()}finally{Math.random=mr}}
-let DLY=null;
-function dlyToday(){const ds=dlyDate();if(DLY&&DLY.ds===ds)return DLY;const R=dlyRng('frl-daily-'+ds),num=dlyNum(ds);
+const DLYC={};
+function dlyToday(){return dlyFor(dlyDate())}
+function dlyFor(ds){if(DLYC[ds])return DLYC[ds];const R=dlyRng('frl-daily-'+ds),num=dlyNum(ds);
  const circ=Math.floor(R()*10),x=R(),ser=x<.6?'FRL':x<.85?'F2':'FDL',ents=serEnts(ser),e=ents[Math.floor(R()*ents.length)],wx=isIndoor(circ)?'dry':R()<.3?'wet':'dry';
  const T=SIM.buildTrack(TRK[circ],TLEN[circ]),base=Object.assign({},e,{comp:wx==='wet'?'W':'S',perf:e.perf*ovrF(e)}),lap=d=>dlyWith(dlyRng('lap-'+ds+d),()=>SIM.soloLap(T,base,wx,d));
  let g=Math.min(lap('x'),lap('u')),s=lap('h'),b=lap('n')*1.01;s=Math.max(s,g+.35);b=Math.max(b,s+.45);
- DLY={ds,num,circ,ser,e,wx,med:[g,s,b]};return DLY}
+ return DLYC[ds]={ds,num,circ,ser,e,wx,med:[g,s,b]}}
 function dlyStore(){try{return JSON.parse(localStorage.getItem('frl-daily')||'{}')}catch(e){return {}}}
 function dlySave(o){try{localStorage.setItem('frl-daily',JSON.stringify(o))}catch(e){}}
 function dlyMedal(t,m){return !isFinite(t)?-1:t<=m[0]?0:t<=m[1]?1:t<=m[2]?2:3}
 const DMED=[['🥇','Gold','#ffc72e'],['🥈','Silver','#c9d1dc'],['🥉','Bronze','#d4894a'],['🏁','Finished','#9ba3b2']];
-function dlyStreak(st){let n=0,d=new Date(Date.UTC(+DLY.ds.slice(0,4),+DLY.ds.slice(5,7)-1,+DLY.ds.slice(8,10)));if(!st.h||!st.h[DLY.ds])d.setUTCDate(d.getUTCDate()-1);
+function dlyStreak(st){const T=dlyToday();let n=0,d=new Date(Date.UTC(+T.ds.slice(0,4),+T.ds.slice(5,7)-1,+T.ds.slice(8,10)));if(!st.h||!st.h[T.ds])d.setUTCDate(d.getUTCDate()-1);
  while(st.h&&st.h[d.toISOString().slice(0,10)]){n++;d.setUTCDate(d.getUTCDate()-1)}return n}
-function dlyShareText(){const D=dlyToday(),st=dlyStore(),me=st.h&&st.h[D.ds];if(!me)return '';const m=dlyMedal(me.b,D.med),ci=CIRC[D.circ];
+// ---------- the boss's time ----------
+let BOSS=null,BOSSME=false,DCUR=null;
+function bossCache(){try{return JSON.parse(localStorage.getItem('frl-boss')||'{}')}catch(e){return {}}}
+async function bossLoad(){const C=Object.assign({},bossCache());try{const h=await dbInit();
+  if(h){const q=await h.db.collection('boss').get();for(const d of q.docs){if(d.id[0]==='_')continue;const x=d.data();if(x&&isFinite(x.t))C[d.id]={t:x.t,n:x.n||''}}
+   if(!BOSSME){try{await h.db.doc('boss/_probe').set({at:Date.now()});BOSSME=true}catch(e){}}}
+  else{const r=await fetch('boss.json?'+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();for(const k in j)if(j[k]&&isFinite(j[k].t))C[k]={t:j[k].t,n:j[k].n||''}}}}catch(e){}
+ BOSS=C;try{localStorage.setItem('frl-boss',JSON.stringify(C))}catch(e){}return C}
+const bossOf=ds=>(BOSS||bossCache())[ds]||null;
+const bossNm=B=>B&&B.n?B.n:'the boss';
+function bossPts(day,B){if(!day||!B)return null;if(!day.tr)return day.b!=null&&day.b<B.t?1:0;const i=day.tr.findIndex(t=>t!=null&&t<B.t);return i<0?0:i===0?3:i===1?2:1}
+function bossTot(st){let pts=0,wins=0;for(const ds in (st.h||{})){const p=bossPts(st.h[ds],bossOf(ds));if(p){pts+=p;wins++}}return {pts,wins}}
+function dlyAddDays(ds,n){const d=new Date(Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10)));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function dlyShareText(){const D=dlyToday(),st=dlyStore(),me=st.h&&st.h[D.ds];if(!me||me.b==null)return '';const m=dlyMedal(me.b,D.med),ci=CIRC[D.circ],B=bossOf(D.ds),bp=bossPts(me,B);
  const link=/github\.io$/.test(location.hostname)?location.origin+location.pathname:DLY_LINK;
- return `FRL Daily #${D.num} ${DMED[m][0]}\n${ci[0]} · ${D.e.name} · ${D.wx==='wet'?'Wet 🌧️':'Dry ☀️'}\n⏱ ${SIM.fmt(me.b)} (${me.n} ${me.n===1?'try':'tries'})\n${link}`}
-function openDaily(msg){const D=dlyToday(),st=dlyStore(),me=(st.h&&st.h[D.ds])||null,ci=CIRC[D.circ],m=me?dlyMedal(me.b,D.med):-1,sk=dlyStreak(st),SN={FRL:'Formula Racing League',F2:'F2',FDL:'FDL'};
+ return `FRL Daily #${D.num} ${DMED[m][0]}\n${ci[0]} · ${D.e.name} · ${D.wx==='wet'?'Wet 🌧️':'Dry ☀️'}\n⏱ ${SIM.fmt(me.b)} (${me.n} ${me.n===1?'try':'tries'})${B?`\n👑 ${bp?`Beat ${bossNm(B)}${me.tr?' on try '+(me.tr.findIndex(t=>t!=null&&t<B.t)+1):''} (+${bp})`:`${bossNm(B)}’s time still stands`}`:''}\n${link}`}
+function openDaily(msg,noLoad){const D=dlyToday(),st=dlyStore(),ent=(st.h&&st.h[D.ds])||null,me=ent&&ent.b!=null?ent:null,ci=CIRC[D.circ],m=me?dlyMedal(me.b,D.med):-1,sk=dlyStreak(st),SN={FRL:'Formula Racing League',F2:'F2',FDL:'FDL'};
+ const B=bossOf(D.ds),bp=bossPts(ent,B),tot=bossTot(st),tm=dlyAddDays(D.ds,1),DT=dlyFor(tm),BT=bossOf(tm);
  const left=(()=>{try{const now=new Date(),la=new Date(now.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})),mid=new Date(la);mid.setHours(24,0,0,0);const h=Math.floor((mid-la)/36e5),mn=Math.floor((mid-la)%36e5/6e4);return `${h}h ${mn}m`}catch(e){return ''}})();
- $('#dlyB').innerHTML=`${msg?`<div class="card" style="margin-bottom:12px;border-color:${DMED[msg.m<0?3:msg.m][2]}"><h3 style="margin:0 0 4px">${msg.m<0?'No lap time set':esc(DMED[msg.m][0]+' '+DMED[msg.m][1])}</h3><p style="margin:0">${msg.m<0?'Complete a full flying lap to set a time.':`Your best lap: <b>${SIM.fmt(msg.t)}</b>${msg.pb?' · <b style="color:var(--ok,#31d07c)">New personal best!</b>':''}`}</p></div>`:''}
+ const msgCard=!msg?'':msg.boss?`<div class="card" style="margin-bottom:12px;border-color:#ffc72e"><h3 style="margin:0 0 4px">👑 Boss time ${msg.ok?'posted':'not saved'}</h3><p style="margin:0">${esc(msg.txt)}</p></div>`:
+  `<div class="card" style="margin-bottom:12px;border-color:${DMED[msg.m<0?3:msg.m][2]}"><h3 style="margin:0 0 4px">${msg.m<0?'No lap time set':esc(DMED[msg.m][0]+' '+DMED[msg.m][1])}</h3><p style="margin:0">${msg.m<0?'Complete a full flying lap to set a time.':`Your best lap: <b>${SIM.fmt(msg.t)}</b>${msg.pb?' · <b style="color:var(--ok,#31d07c)">New personal best!</b>':''}${msg.beat?` · <b style="color:#ffc72e">👑 You beat ${esc(bossNm(B))} on try ${msg.beat}! +${msg.beat===1?3:msg.beat===2?2:1} points</b>`:''}`}</p></div>`;
+ $('#dlyB').innerHTML=`${msgCard}
  <div class="grid2"><div class="card"><p class="muted" style="margin:0">Daily Challenge #${D.num} · ${esc(D.ds)}</p>
  <h3 style="margin:4px 0;display:flex;align-items:center;gap:8px">${flagImg(D.circ)}${esc(ci[0])}</h3><p class="muted" style="margin:0 0 10px">${esc(ci[1])} · ${D.wx==='wet'?'Wet 🌧️':'Dry ☀️'}${isIndoor(D.circ)?' · indoor':''}</p>
  <div style="display:flex;align-items:center;gap:12px;margin:8px 0">${portraitOf(D.e.code,D.e.team,D.e.name)}<div><b>${esc(D.e.name)}</b><br><span class="muted">${esc(TEAMS[D.e.team]?TEAMS[D.e.team].n:'')} · ${esc(SN[D.ser])}</span></div></div>
- <p style="margin:8px 0">Everyone gets the same track, driver, car and weather today. You get 3 flying laps per try; your best lap counts. Try as many times as you like.</p>
- <div class="btns"><button class="btn" id="dlyGo">${me?'Try again':'Start challenge'}</button>${me?'<button class="btn sec" id="dlyShare">Share my time</button>':''}</div><p class="muted" id="dlyMsg" style="margin:6px 0 0"></p>
+ <p style="margin:8px 0">Everyone gets the same track, driver, car and weather today. You get 3 flying laps per try; your best lap counts. Try as many times as you like.${B?` Beat ${esc(bossNm(B))}’s time for points: 3 if you do it on your first try, 2 on your second, 1 after that.`:''}</p>
+ <div class="btns"><button class="btn" id="dlyGo">${ent?'Try again':'Start challenge'}</button>${me?'<button class="btn sec" id="dlyShare">Share my time</button>':''}</div><p class="muted" id="dlyMsg" style="margin:6px 0 0"></p>
  <p class="muted" style="margin:8px 0 0">New challenge in ${esc(left)}</p></div>
- <div class="card"><h3>Medal times</h3>${D.med.map((t,i)=>`<p style="margin:4px 0;display:flex;justify-content:space-between"><span>${DMED[i][0]} ${DMED[i][1]}</span><b>${SIM.fmt(t)}</b></p>`).join('')}
- <h3 style="margin-top:14px">Your day</h3>${me?`<p style="margin:4px 0">Best lap: <b>${SIM.fmt(me.b)}</b> ${DMED[m][0]}</p><p class="muted" style="margin:4px 0">${me.n} ${me.n===1?'try':'tries'}</p>`:'<p class="muted">No time yet today.</p>'}
- <p style="margin:4px 0">Streak: <b>${sk} day${sk===1?'':'s'}</b> 🔥</p>
- ${(()=>{const past=Object.entries(st.h||{}).filter(([d])=>d!==D.ds).sort((a,b)=>b[0]<a[0]?-1:1).slice(0,5);return past.length?`<h3 style="margin-top:14px">Recent days</h3>${past.map(([d,x])=>`<p class="muted" style="margin:2px 0">#${dlyNum(d)} · ${esc(CIRC[x.c]?CIRC[x.c][0]:'')} · ${SIM.fmt(x.b)} ${x.m!=null&&x.m>=0?DMED[x.m][0]:''}</p>`).join('')}`:''})()}</div></div>`;
+ <div class="card"><h3>Times to beat</h3>${B?`<p style="margin:4px 0;display:flex;justify-content:space-between"><span>👑 ${esc(bossNm(B))}</span><b>${SIM.fmt(B.t)}</b></p>`:''}${D.med.map((t,i)=>`<p style="margin:4px 0;display:flex;justify-content:space-between"><span>${DMED[i][0]} ${DMED[i][1]}</span><b>${SIM.fmt(t)}</b></p>`).join('')}
+ <h3 style="margin-top:14px">Your day</h3>${me?`<p style="margin:4px 0">Best lap: <b>${SIM.fmt(me.b)}</b> ${DMED[m][0]}</p>`:'<p class="muted" style="margin:4px 0">No time yet today.</p>'}${ent?`<p class="muted" style="margin:4px 0">${ent.n} ${ent.n===1?'try':'tries'}</p>`:''}
+ ${B?`<p style="margin:4px 0">${bp?`👑 Beat ${esc(bossNm(B))} · <b>+${bp} point${bp>1?'s':''}</b>`:`👑 ${esc(bossNm(B))}’s time still stands`}</p>`:''}
+ <p style="margin:4px 0">Streak: <b>${sk} day${sk===1?'':'s'}</b> 🔥 · Boss points: <b>${tot.pts}</b> (${tot.wins} day${tot.wins===1?'':'s'} won)</p>
+ ${(()=>{const past=Object.entries(st.h||{}).filter(([d,x])=>d!==D.ds&&x.b!=null).sort((a,b)=>b[0]<a[0]?-1:1).slice(0,5);return past.length?`<h3 style="margin-top:14px">Recent days</h3>${past.map(([d,x])=>{const p=bossPts(x,bossOf(d));return `<p class="muted" style="margin:2px 0">#${dlyNum(d)} · ${esc(CIRC[x.c]?CIRC[x.c][0]:'')} · ${SIM.fmt(x.b)} ${x.m!=null&&x.m>=0?DMED[x.m][0]:''}${p?' · 👑 +'+p:''}</p>`}).join('')}`:''})()}</div>
+ ${BOSSME?`<div class="card"><h3>👑 Boss tools</h3><p class="muted" style="margin:0 0 8px">Only you see this. Set your time a day early so everyone can try to beat it. Your best try counts, and it’s posted straight away here and on your website overnight.</p>
+  <label for="bossN">Name shown to players</label><input id="bossN" maxlength="24" value="${esc(localStorage.getItem('frl-boss-name')||'')}" placeholder="e.g. Austin">
+  <div class="sess"><div><b>Tomorrow · #${DT.num} ${esc(CIRC[DT.circ][0])}</b><br><span class="muted">${esc(DT.e.name)} · ${DT.wx==='wet'?'wet':'dry'} · ${BT?'your time '+SIM.fmt(BT.t):'no time yet'}</span></div><div><button class="btn" data-boss="${tm}">${BT?'Improve':'Set time'}</button></div></div>
+  <div class="sess"><div><b>Today · #${D.num} ${esc(ci[0])}</b><br><span class="muted">${B?'your time '+SIM.fmt(B.t):'no time yet'}</span></div><div><button class="btn sec" data-boss="${D.ds}">${B?'Improve':'Set time'}</button></div></div></div>`:''}
+ </div>`;
  $('#dlyGo').onclick=dlyStart;const sb=$('#dlyShare');if(sb)sb.onclick=async()=>{const t=dlyShareText(),M=$('#dlyMsg');try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(t);M.textContent='Copied! Paste it in your group chat.'}catch(e){M.innerHTML=`Copy this:<br><textarea readonly style="width:100%;height:96px">${esc(t)}</textarea>`}};
- go('daily')}
-function dlyStart(){const D=dlyToday(),st=dlyStore(),me=st.h&&st.h[D.ds],ref=D.med.map((t,i)=>({tag:DMED[i][0],team:D.e.team,t}));
- if(me)ref.push({tag:'PB',team:D.e.team,t:me.b});ref.sort((a,b)=>a.t-b.t);
- const e=Object.assign({},D.e,{player:true,comp:D.wx==='wet'?'W':'S'});
+ const bn=$('#bossN');if(bn)bn.onchange=()=>{try{localStorage.setItem('frl-boss-name',bn.value.trim())}catch(e){}};
+ $$('[data-boss]').forEach(b=>b.onclick=()=>{if(bn)try{localStorage.setItem('frl-boss-name',bn.value.trim())}catch(e){}dlyStart(b.dataset.boss)});
+ go('daily');if(!noLoad){const before=JSON.stringify(BOSS),wasMe=BOSSME;bossLoad().then(()=>{if(screen==='daily'&&(JSON.stringify(BOSS)!==before||BOSSME!==wasMe))openDaily(msg,true)})}}
+function dlyStart(bossDs){const boss=typeof bossDs==='string',D=boss?dlyFor(bossDs):dlyToday(),st=dlyStore(),ent=st.h&&st.h[D.ds],B=bossOf(D.ds),ref=D.med.map((t,i)=>({tag:DMED[i][0],team:D.e.team,t}));
+ if(B)ref.push({tag:'👑',team:D.e.team,t:B.t});if(!boss&&ent&&ent.b!=null)ref.push({tag:'PB',team:D.e.team,t:ent.b});ref.sort((a,b)=>a.t-b.t);
+ DCUR=Object.assign({},D,{boss});const e=Object.assign({},D.e,{player:true,comp:D.wx==='wet'?'W':'S'});
  startRace({career:1,daily:1,mode:'quali',qref:ref,circ:D.circ,laps:3,wx:D.wx,diff:'n',sc:'C',entries:[e],onDone:dlyDone})}
-function dlyDone(res){const D=dlyToday(),st=dlyStore();st.h=st.h||{};const cur=st.h[D.ds]||{b:Infinity,n:0,c:D.circ},t=res&&isFinite(res.best)?res.best:Infinity,pb=isFinite(t)&&t<cur.b;
- cur.n++;if(pb)cur.b=t;cur.c=D.circ;cur.m=dlyMedal(cur.b,D.med);if(isFinite(cur.b))st.h[D.ds]=cur;else if(st.h[D.ds])st.h[D.ds]=cur;dlySave(st);
- openDaily({m:dlyMedal(t,D.med),t,pb:pb&&cur.n>1})}
-function dHud(me){const D=DLY;if(!D)return;const has=isFinite(me.best),m=has?dlyMedal(me.best,D.med):-1,st=$('#rstat'),L=$('#lapc');
+async function bossDone(res,D){const t=res&&isFinite(res.best)?res.best:Infinity;if(!isFinite(t)){openDaily({boss:1,ok:0,txt:'No lap time was set.'});return}
+ const old=bossOf(D.ds),nt=old&&old.t<t?old.t:+t.toFixed(3),nm=(localStorage.getItem('frl-boss-name')||'').slice(0,24);let ok=false;
+ try{const h=await dbInit();if(h){await h.db.doc('boss/'+D.ds).set({t:nt,n:nm,at:Date.now()});ok=true}}catch(e){}
+ if(ok){BOSS=Object.assign({},BOSS||bossCache(),{[D.ds]:{t:nt,n:nm}});try{localStorage.setItem('frl-boss',JSON.stringify(BOSS))}catch(e){}}
+ openDaily({boss:1,ok,txt:ok?`#${D.num} ${CIRC[D.circ][0]}: ${SIM.fmt(t)}${old&&old.t<t?` (your earlier ${SIM.fmt(old.t)} still stands)`:''}. Players see ${SIM.fmt(nt)} as the time to beat.`:'Couldn’t save your time. Check that you’re signed in and try again.'},true)}
+function dlyDone(res){const D=DCUR||dlyToday();if(D.boss)return bossDone(res,D);const st=dlyStore();st.h=st.h||{};const cur=st.h[D.ds]||{b:null,n:0,c:D.circ},t=res&&isFinite(res.best)?res.best:Infinity,prev=cur.b==null?Infinity:cur.b,pb=isFinite(t)&&t<prev,B=bossOf(D.ds),hadWin=bossPts(cur,B);
+ cur.n++;(cur.tr=cur.tr||[]).push(isFinite(t)?+t.toFixed(3):null);if(pb)cur.b=+t.toFixed(3);cur.c=D.circ;cur.m=cur.b!=null?dlyMedal(cur.b,D.med):-1;st.h[D.ds]=cur;dlySave(st);
+ const beat=B&&!hadWin&&isFinite(t)&&t<B.t?cur.tr.length:0;
+ openDaily({m:dlyMedal(t,D.med),t,pb:pb&&cur.n>1,beat},true)}
+function dHud(me){const D=DCUR;if(!D)return;const has=isFinite(me.best),m=has?dlyMedal(me.best,D.med):-1,st=$('#rstat'),L=$('#lapc');
  L.textContent=L.textContent.replace('QUALIFYING','DAILY #'+D.num);st.textContent=m<0?'NO TIME':m<3?DMED[m][1].toUpperCase():'NO MEDAL';st.style.background=m<0?'#9ba3b2':DMED[m][2];
  const nx=has&&m>0?Math.min(m,3)-1:-1;$('#gaps').innerHTML=has?`<b>Best ${SIM.fmt(me.best)}</b><br>${m===0?`Gold by ${(D.med[0]-me.best).toFixed(3)}s`:`${(me.best-D.med[nx]).toFixed(3)}s off ${DMED[nx][1].toLowerCase()}`}`:`Gold ${SIM.fmt(D.med[0])}`}
 
@@ -3962,6 +3993,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:32,d:'December 20, 2026',t:'Daily Challenge: beat the boss',items:['Most days there’s now a boss time 👑 next to the medals: the game creator’s own best lap on that challenge.','Beat it for points: 3 if you do it on your first try, 2 on your second, 1 after that. Your total Boss points and days won show on the challenge screen, and your share text says if you beat it.']},
 {id:31,d:'December 19, 2026',t:'No raiding other teams',items:['Manager Mode: you can no longer sign a driver who is under contract with another team. A driver only becomes available if their team releases them, or if they demand a release, which is rare (it’s only happened once for real, when Yuki Nakamura left Pacific for Aurora).','Drivers demanding a release show up in the market during the offseason with a smaller release fee. If nobody signs them, their team lets them go before the season starts.']},
 {id:30,d:'December 19, 2026',t:'Replays and 3D reels',items:['Watch a replay of any race from the results screen: follow any driver with the chase cam or onboard, or switch to the TV cameras. Play it at ¼× up to 4×, pause, and jump around with the slider.','Save the replays you like: they go to Saved Replays in the menu (up to 12, kept on this device).','Reels on social are now in 3D, with TV-style shots and chase cameras.','Manager Mode: Take the time now stops only the driver you choose.']},
 {id:29,d:'December 19, 2026',t:'Manager Mode: you call the pit stops',items:['When you watch a race in Manager Mode, your drivers only pit when you tell them. Each driver has Box buttons for every tyre (tap again to cancel), plus their tyre wear and damage so you know when it’s time.','Simulated races still use the team’s own strategy.']},
