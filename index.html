@@ -1347,10 +1347,11 @@ function dlyStreak(st){const T=dlyToday();let n=0,d=new Date(Date.UTC(+T.ds.slic
 // ---------- the boss's time ----------
 let BOSS=null,BOSSME=false,DCUR=null;
 function bossCache(){try{return JSON.parse(localStorage.getItem('frl-boss')||'{}')}catch(e){return {}}}
-async function bossLoad(){const C=Object.assign({},bossCache());try{const h=await dbInit();
-  if(h){const q=await h.db.collection('boss').get();for(const d of q.docs){if(d.id[0]==='_')continue;const x=d.data();if(x&&isFinite(x.t))C[d.id]={t:x.t,n:x.n||''}}
+async function bossDb(){const h=await dbInit();if(h)return h.db;try{const c=window.claude;if(!c||!c.use)return null;return await Promise.race([c.use('db'),new Promise(z=>setTimeout(()=>z(null),8000))])}catch(e){return null}}
+async function bossLoad(){const C=Object.assign({},bossCache());let viaDb=false;try{const db=await bossDb(),h=db?{db}:null;
+  if(h){viaDb=true;const q=await h.db.collection('boss').get();for(const d of q.docs){if(d.id[0]==='_')continue;const x=d.data();if(x&&isFinite(x.t))C[d.id]={t:x.t,n:x.n||''}}
    if(!BOSSME){try{await h.db.doc('boss/_probe').set({at:Date.now()});BOSSME=true}catch(e){}}}
-  else{const r=await fetch('boss.json?'+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();for(const k in j)if(j[k]&&isFinite(j[k].t))C[k]={t:j[k].t,n:j[k].n||''}}}}catch(e){}
+  }catch(e){}if(!viaDb)try{{const r=await fetch('boss.json?'+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();for(const k in j)if(j[k]&&isFinite(j[k].t))C[k]={t:j[k].t,n:j[k].n||''}}}}catch(e){}
  BOSS=C;try{localStorage.setItem('frl-boss',JSON.stringify(C))}catch(e){}return C}
 const bossOf=ds=>(BOSS||bossCache())[ds]||null;
 const bossNm=B=>B&&B.n?B.n:'the boss';
