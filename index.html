@@ -26,7 +26,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 .logo h1{font-size:clamp(30px,4.2vw,46px)}
 .logo p{margin:2px 0 0;color:var(--mut);font-size:15px}
 .mi{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;padding:9px 14px;font:800 clamp(21px,2.4vw,27px)/1.1 "Saira Semi Condensed",sans-serif;color:var(--ink);min-height:44px}
-.mi:hover,.mi:focus-visible{border-left-color:var(--acc);background:linear-gradient(90deg,rgba(255,43,63,.22),transparent);outline:none}
+.mi:focus-visible{border-left-color:var(--acc);background:linear-gradient(90deg,rgba(255,43,63,.22),transparent);outline:none}
 .mi small{font:600 12px Saira,sans-serif;color:var(--warn);border:1px solid rgba(255,199,46,.5);border-radius:4px;padding:1px 6px;white-space:nowrap}
 .info{align-self:start;background:rgba(20,23,30,.9);border:1px solid var(--line);border-radius:10px;padding:16px;grid-column:3}
 .info h3{font-size:20px;margin-bottom:10px}
@@ -261,6 +261,9 @@ body.intro #lapT,body.cer #lapT,body.mp #lapT{display:none!important}
 #lights{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:none;gap:10px;padding:12px 14px}
 #lights i{width:34px;height:34px;border-radius:50%;background:#2a0b0e;border:3px solid #000}
 #lights i.on{background:#ff1f2e;box-shadow:0 0 18px #ff1f2e}
+@media (hover:hover){.mi:hover{border-left-color:var(--acc);background:linear-gradient(90deg,rgba(255,43,63,.22),transparent)}.pl:hover{color:var(--warn);text-decoration-color:var(--warn)}}
+#apc{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:none;text-align:center;font:800 22px Saira,sans-serif;letter-spacing:.06em;padding:10px 22px;pointer-events:none;text-shadow:0 2px 6px #000}#apc b{display:block;font-size:64px;line-height:1;color:var(--warn)}
+body.intro #apc,body.cer #apc{display:none!important}
 #rc{position:absolute;left:50%;top:52px;transform:translateX(-50%);padding:6px 14px;font-size:14px;display:none;max-width:90vw;text-align:center;border-left:4px solid var(--warn)}
 #dash{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:16px;align-items:center;padding:8px 16px;font-family:"Saira Semi Condensed",sans-serif}
 #posb{font:800 34px/1 "Saira Semi Condensed",sans-serif}
@@ -353,14 +356,14 @@ body.cer #tophud,body.cer #rc,body.cer #tower,body.cer #dash,body.cer #dash2,bod
 .rclose{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));z-index:2;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:20px}
 
 .confw{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}.confw i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:cfall linear infinite}@keyframes cfall{to{transform:translateY(110vh) rotate(540deg)}}#ivB{position:relative}
-.pl{all:unset;cursor:pointer;color:inherit;font:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}.pl:hover,.pl:focus-visible{color:var(--warn);text-decoration-color:var(--warn)}
+.pl{all:unset;cursor:pointer;color:inherit;font:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}.pl:focus-visible{color:var(--warn);text-decoration-color:var(--warn)}
 .modal .card{width:min(92vw,360px);display:grid;gap:10px;text-align:center}
 </style>
 <section id="s-hud" class="screen">
 <div id="tower" class="hp"></div>
 <div id="tophud" class="hp"><span id="lapc">LAP 1/3</span><span class="st" id="rstat">GREEN</span><span id="wx">Dry</span><img id="hudFlag" alt=""></div><div id="lapT" class="hp"></div>
 <svg id="mini" class="hp"></svg>
-<div id="lights" class="hp"><i></i><i></i><i></i><i></i><i></i></div>
+<div id="lights" class="hp"><i></i><i></i><i></i><i></i><i></i></div><div id="apc" class="hp"></div>
 <div id="rc" class="hp"></div><div id="ann" class="hp"></div><div id="radio"><b>RADIO</b><span id="radioT"></span></div><div id="sndSlot"></div><div id="sndTip">◀ Tap for commentary</div>
 <div id="dash" class="hp"><div id="who"><b id="whoN"></b><small id="whoT"></small></div><div id="posb">P1</div><div><span id="spd">0</span><small id="spU">km/h</small></div><div id="gear">N</div><div id="tyre"><i id="tyI">M</i><span id="tyW">100%</span></div><div id="gaps"></div></div>
 <div id="dash2" class="hp"><div id="posb2">P1</div><div><span id="spd2">0</span><small>km/h</small></div><div id="gear2">N</div><div id="tyre2"><i id="tyI2">M</i><span id="tyW2"></span></div><div id="gaps2"></div></div><div id="split"></div>
@@ -536,8 +539,9 @@ function create(o){
  const r={ev:[],T,laps:o.laps,t:0,phase:'grid',lightT:0,lights:0,hold:.4+Math.random(),goT:0,weather:o.weather,w:o.weather==='wet'?.8:0,cars:[],msgs:[],cpT:{},fin:0,fast:null,over:false,leaderDone:0,order:[],rainLap:Math.max(2,Math.ceil(o.laps*.4))};
  r.vmax=profile(T,GRIP*.97);
  o.entries.forEach((e,g)=>{
-  const back=o.flying?260+g*70:16+g*9,s=T.len-back,i=Math.floor(s/T.ds)%N,lat=o.flying?0:g%2?-3.2:3.2;
+  const back=o.flying?(e.player?380:260)+g*70:16+g*9,s=T.len-back,i=Math.floor(s/T.ds)%N,lat=o.flying?0:g%2?-3.2:3.2;
   const c=Object.assign({},e,{g,idx:i,x:T.x[i]+T.nx[i]*lat,z:T.z[i]+T.nz[i]*lat,h:T.ang[i],v:o.flying?Math.min(62,r.vmax[i]*.9):0,lap:-1,s:i*T.ds,dist:-back,lat,lane:lat,laneT:lat,wear:0,steer:0,thr:0,brk:0,cp:-1e9,gap:0,best:Infinity,last:0,lapStart:0,fin:false,dnf:false,inPit:0,pitPh:'',pitT:0,box:false,next:'M',err:0,draft:false,off:false,rejoin:0,slide:0,pits:0,latAcc:0,pos:g+1,tg:1-(1-e.perf)*.6});
+  if(o.flying&&e.player)c.auto=3;
   if(o.flying&&e.delay){const b2=back+30,s2=T.len-b2,i2=Math.floor(s2/T.ds)%N;Object.assign(c,{idx:i2,x:T.x[i2]-T.nx[i2]*13,z:T.z[i2]-T.nz[i2]*13,h:T.ang[i2],v:0,s:i2*T.ds,dist:-b2,lat:-13,lane:-13,laneT:0,wait:e.delay})}
   if(!e.player){const st=e.perf*(1+((e.R&&e.R.pac||80)-80)*.0025);if(st>TOPS0)c.perf*=(TOPS0+(st-TOPS0)*TOPK)/st}
   c.form=e.player?1:(Math.random()<.06?.988:Math.random()<.06?1.008:1)+FORMSD*(function(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.max(-1.3,Math.min(1.3,Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)))})();c.perf*=c.form;
@@ -676,7 +680,7 @@ function step(r,dt,pin){
   if(c.remote){c.x+=Math.sin(c.h)*c.v*dt;c.z+=Math.cos(c.h)*c.v*dt;continue}
   if(c.wait){if(r.t<c.wait){c.v=0;continue}c.wait=0;msg(r,c.name+' leaves the pit lane')}
   if(c.dnf&&!r.client){if(!c.tow&&c.v<1.5&&r.phase==='race'){const T=r.T,N=T.N,inPitZone=c.s>T.len-320||c.s<250,side=inPitZone?1:(Math.sign(c.lat)||1);c.tow={ph:'wait',t:0,i0:c.idx,lat0:c.lat,side,lat1:side*15.6,fwd:Math.abs(c.lat)>14?0:10,h0:c.h}}if(c.tow){towSt(r,c,dt);continue}}
-  const ctl=(c.player&&!c.fin&&!c.inPit&&!c.dnf)?pin(c):ai(r,c,dt);
+  const ctl=(c.player&&!c.fin&&!c.inPit&&!c.dnf&&!(c.auto&&r.t<c.auto))?pin(c):ai(r,c,dt);
   const d0=c.dist;phys(r,c,dt,ctl);trackUpd(r,c);pit(r,c,dt);
   if(r.phase==='race'&&!c.fin&&!c.dnf&&c.dist>d0){c.energy=Math.max(0,c.energy-(c.dist-d0)/(r.laps*r.T.len)*(STY[c.style]||STY.norm).drain*(1+(75-c.fit)*.01))}
   if(c.dnfAt&&!c.dnf&&!c.fin&&c.dist>c.dnfAt){c.dnf=true;c.box=false;c.dnfWhy=['Engine failure','Hydraulics','Gearbox','Brake failure','Power unit'][Math.floor(Math.random()*5)];msg(r,'Retirement: '+c.name+' — '+c.dnfWhy)}}
@@ -1167,8 +1171,16 @@ var WHEEL={a:0,held:false,pid:null,last:0};
 (()=>{const w=$('#wheel');if(!w)return;const ang=e=>{const r=w.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
  w.addEventListener('pointerdown',e=>{e.preventDefault();WHEEL.held=true;WHEEL.pid=e.pointerId;WHEEL.last=ang(e);try{w.setPointerCapture(e.pointerId)}catch(x){}});
  w.addEventListener('pointermove',e=>{if(!WHEEL.held||e.pointerId!==WHEEL.pid)return;const a=ang(e);let d=a-WHEEL.last;if(d>180)d-=360;if(d<-180)d+=360;WHEEL.last=a;WHEEL.a=Math.max(-220,Math.min(220,WHEEL.a+d))});
- const up=e=>{if(e.pointerId!==WHEEL.pid)return;WHEEL.held=false;WHEEL.pid=null};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('contextmenu',e=>e.preventDefault())})();
-$$('#touch button').forEach(b=>{const k='t'+b.dataset.k;const on=e=>{e.preventDefault();keys.add(k);b.classList.add('dn')},off=e=>{keys.delete(k);b.classList.remove('dn')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
+ const up=e=>{if(e.pointerId!==WHEEL.pid)return;WHEEL.held=false;WHEEL.pid=null};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('lostpointercapture',up);w.addEventListener('contextmenu',e=>e.preventDefault())})();
+const TBTN=[];
+function tbtn(b,k){const ids=new Set(),sync=()=>{if(ids.size){keys.add(k);b.classList.add('dn')}else{keys.delete(k);b.classList.remove('dn')}},
+ on=e=>{e.preventDefault();ids.add(e.pointerId);try{b.releasePointerCapture(e.pointerId)}catch(x){}sync()},off=e=>{ids.delete(e.pointerId);sync()};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault());
+ TBTN.push({drop:id=>{if(ids.delete(id))sync()},clear:()=>{ids.clear();sync()}})}
+$$('#touch button').forEach(b=>tbtn(b,'t'+b.dataset.k));
+function inputReset(){for(const t of TBTN)t.clear();keys.clear();if(typeof WHEEL!=='undefined'){WHEEL.held=false;WHEEL.pid=null}}
+addEventListener('pointerup',e=>{for(const t of TBTN)t.drop(e.pointerId)},true);addEventListener('pointercancel',e=>{for(const t of TBTN)t.drop(e.pointerId)},true);
+addEventListener('blur',inputReset);document.addEventListener('visibilitychange',()=>{if(document.hidden)inputReset()});addEventListener('pagehide',inputReset);
 let ksteer=0,gpPrev=[];
 function readInput(dt){
  let thr=(keys.has('arrowup')||keys.has('w')||keys.has('tT'))?1:0,brk=(keys.has('arrowdown')||keys.has('s')||keys.has('tB'))?1:0;
@@ -1233,7 +1245,7 @@ function fxTick(r,dt){if(!scene.fx)fxInit();const X=scene.fx,ev=r.ev;RS.fxN=RS.f
  for(const c of r.cars)if(c.dmg>.45&&!c.inPit&&Math.random()<dt*(c.dmg*14))fxEmit(X.sm,c.x-Math.sin(c.h)*2,.8,c.z-Math.cos(c.h)*2,(Math.random()-.5)*.6,1.2+Math.random()*.6,(Math.random()-.5)*.6,.42,.42,.45,1.4);
  fxStep(X.sp,dt,9.8,1.2);fxStep(X.sm,dt,-.4,.6)}
 function drawRace(dt){
- const r=race,me=RS.me;fxTick(r,dt);try{towDraw(r,dt);fanPose(dt,r.cars)}catch(e){}
+ const r=race,me=RS.me;fxTick(r,dt);{const A=$('#apc');if(me&&me.auto&&me.player&&RS.intro>0)me.auto=r.t+3;if(me&&me.auto&&me.player&&r.t<me.auto+1.2){const left=me.auto-r.t;A.style.display='block';A.innerHTML=left>0?`AUTOPILOT<b>${Math.ceil(left)}</b>you take over in ${Math.ceil(left)}`:'<b>GO!</b>your car';if(left>0&&Math.ceil(left)!==RS.apN){RS.apN=Math.ceil(left);try{if(typeof sfx==='function')sfx('beep')}catch(e){}}}else if(A.style.display!=='none')A.style.display='none'}try{towDraw(r,dt);fanPose(dt,r.cars)}catch(e){}
  r.cars.forEach((c,i)=>{const m=RS.meshes[i];m.position.set(c.x,0,c.z);m.rotation.y=c.h;if(c.wob>0){c.wob=Math.max(0,c.wob-dt*1.6);m.rotation.z=Math.sin(r.t*28)*c.wob*.07;m.position.y=Math.abs(Math.sin(r.t*22))*c.wob*.12}else if(m.rotation.z)m.rotation.z=0;for(const w of m.wheels){w.children[0].rotation.x+=c.v*dt/.36;if(w.front)w.rotation.y=-c.steer*.35}if(m.ringM&&m.ringM.userData.c!==c.comp){m.ringM.userData.c=c.comp;m.ringM.color.set(SIM.COMP[c.comp].col)}});
  if(scene.lamps){const on=r.phase==='grid'&&!(RS.intro>0)?r.lights:0;if(scene._ln!==on){scene._ln=on;scene.lamps.forEach(([k,l])=>l.material.color.set(k<on?'#ff2020':'#2a0808'))}}
  if(RS.capT>0){RS.capT-=dt;if(RS.capT<=0)$('#ann').classList.remove('on')}
@@ -3837,7 +3849,7 @@ function readScheme(p,dt,i){const st=MPS[i],K=k=>keys.has(k),sch=p.sch;let thr=0
   if(gp){const ax=gp.axes[0]||0;steer=Math.abs(ax)>.12?ax:0;thr=Math.max(gp.buttons[7]?gp.buttons[7].value:0,gp.buttons[0]&&gp.buttons[0].pressed?1:0);brk=gp.buttons[6]?gp.buttons[6].value:0;
    const pr=j=>gp.buttons[j]&&gp.buttons[j].pressed&&!st.prev[j];if(pr(9))setPause(!paused);if(pr(3))camMode=(camMode+1)%3;if(pr(2))toggleBoxFor(i?RS.p2:RS.me);st.prev=gp.buttons.map(x=>x.pressed)}}
  return {thr,brk,steer}}
-$$('#touchMP [data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys.add(k);b.classList.add('dn')},off=()=>{keys.delete(k);b.classList.remove('dn')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
+$$('#touchMP [data-key]').forEach(b=>tbtn(b,b.dataset.key));
 $$('#touchMP [data-box]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(RS)toggleBoxFor(b.dataset.box==='1'?RS.p2:RS.me)}));
 
 // ===================== ANNOUNCER =====================
@@ -3993,6 +4005,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:33,d:'December 20, 2026',t:'Smoother controls and flying laps',items:['Fixed touch controls sometimes getting stuck pressed (for example after sliding a finger off a pedal, using two fingers, or switching apps).','Menu items no longer stay highlighted after you tap them.','Flying laps (qualifying, time trials and the Daily Challenge) now start a little further back, and the car drives itself for 3 seconds with a countdown before you take over.']},
 {id:32,d:'December 20, 2026',t:'Daily Challenge: beat the boss',items:['Most days there’s now a boss time 👑 next to the medals: the game creator’s own best lap on that challenge.','Beat it for points: 3 if you do it on your first try, 2 on your second, 1 after that. Your total Boss points and days won show on the challenge screen, and your share text says if you beat it.']},
 {id:31,d:'December 19, 2026',t:'No raiding other teams',items:['Manager Mode: you can no longer sign a driver who is under contract with another team. A driver only becomes available if their team releases them, or if they demand a release, which is rare (it’s only happened once for real, when Yuki Nakamura left Pacific for Aurora).','Drivers demanding a release show up in the market during the offseason with a smaller release fee. If nobody signs them, their team lets them go before the season starts.']},
 {id:30,d:'December 19, 2026',t:'Replays and 3D reels',items:['Watch a replay of any race from the results screen: follow any driver with the chase cam or onboard, or switch to the TV cameras. Play it at ¼× up to 4×, pause, and jump around with the slider.','Save the replays you like: they go to Saved Replays in the menu (up to 12, kept on this device).','Reels on social are now in 3D, with TV-style shots and chase cameras.','Manager Mode: Take the time now stops only the driver you choose.']},
