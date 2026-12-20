@@ -130,6 +130,23 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <div class="wrap"><div class="tabs" id="stTabs"></div><div id="stBody"></div></div>
 </section>
 
+<section id="s-rp" class="screen" style="pointer-events:none;overflow:hidden">
+<div style="position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;align-items:flex-start;pointer-events:auto"><button class="btn sec" id="rpX">✕ Close</button><div id="rpTitle" style="flex:1;background:rgba(10,12,16,.75);border-radius:8px;padding:6px 10px;font-size:14px"></div><button class="btn" id="rpSave">Save replay</button></div>
+<div id="rpTow" style="position:absolute;left:8px;top:calc(70px + env(safe-area-inset-top));background:rgba(10,12,16,.75);border-radius:8px;padding:6px 8px;font:600 12px Saira,sans-serif;line-height:1.5;pointer-events:none"></div>
+<div id="rpBar" style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));background:rgba(10,12,16,.88);border-radius:10px;padding:8px 10px;pointer-events:auto">
+<input type="range" id="rpSl" min="0" max="1000" value="0" aria-label="Replay position" style="width:100%">
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px"><button class="btn" id="rpPl">⏸ Pause</button><span id="rpTm" style="font:600 13px Saira,sans-serif;min-width:90px"></span>
+<button class="btn sec" data-rsp="0.25">¼×</button><button class="btn sec" data-rsp="0.5">½×</button><button class="btn sec" data-rsp="1">1×</button><button class="btn sec" data-rsp="2">2×</button><button class="btn sec" data-rsp="4">4×</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><button class="btn sec" data-rcm="chase">Chase cam</button><button class="btn sec" data-rcm="onboard">Onboard</button><button class="btn sec" data-rcm="tv">TV cameras</button><select id="rpCar" aria-label="Driver to follow" style="flex:1;min-width:140px"></select></div>
+<p id="rpMsg" class="muted" style="margin:4px 0 0;font-size:13px"></p></div>
+<style>#rpBar .btn{min-height:36px;padding:4px 10px;font-size:13px}#rpBar .btn.on{background:var(--warn);color:#211800;border-color:var(--warn)}</style>
+</section>
+
+<section id="s-rps" class="screen page">
+<div class="bar"><button class="back" data-go="menu">Back</button><h2>Saved Replays</h2></div>
+<div class="wrap" id="rpsB"></div>
+</section>
+
 <section id="s-leg" class="screen page">
 <div class="bar"><button class="back" data-go="menu">Back</button><h2>My Legends</h2></div>
 <div class="wrap" id="legB"></div>
@@ -357,7 +374,7 @@ body.cer #tophud,body.cer #rc,body.cer #tower,body.cer #dash,body.cer #dash2,bod
 <div class="modal" id="pause"><div class="card"><h3>Paused</h3><button class="btn" id="pResume">Resume</button><button class="btn sec" id="pBox"></button><button class="btn sec" id="pEnd"></button><button class="btn sec" id="pRestart">Restart race</button><button class="btn sec" id="pQuit">Quit to menu</button></div></div>
 
 <section id="s-res" class="screen page">
-<div class="bar"><h2 id="resT">Race result</h2><button class="btn sec" id="resAgain">Race again</button><button class="btn" id="resMenu">Menu</button></div>
+<div class="bar"><h2 id="resT">Race result</h2><button class="btn sec" id="resRp">Watch replay</button><button class="btn sec" id="resAgain">Race again</button><button class="btn" id="resMenu">Menu</button></div>
 <style>
 .res td,.res th{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 .res th{color:var(--mut);font-weight:500;font-size:14px}
@@ -716,10 +733,10 @@ ${H.b?`<path d="${H.b}" fill="${a.h}"/>`:''}${hb?`<path d="${hb}" fill="${a.h}"/
 function face(code){const d=DRV[code];return d?faceAv(d.av,d.team):faceAv(null,null,(P[code]||[code])[0])}
 
 // ===================== MENU =====================
-const MENU=[['daily','Daily Challenge'],['career','Career Mode'],['manager','Manager Mode'],['owner','League Owner'],['play','Play Now'],['dp','Dream Paddock'],['legends','My Legends'],['multi','Multiplayer'],['create','Create'],['hist','Historical Championships'],['db','Driver & Team Database'],['stats','Statistics & Records'],['set','Settings']];
+const MENU=[['daily','Daily Challenge'],['career','Career Mode'],['manager','Manager Mode'],['owner','League Owner'],['play','Play Now'],['dp','Dream Paddock'],['legends','My Legends'],['replays','Saved Replays'],['multi','Multiplayer'],['create','Create'],['hist','Historical Championships'],['db','Driver & Team Database'],['stats','Statistics & Records'],['set','Settings']];
 $('#menuList').innerHTML=MENU.map(([id,t,d])=>`<button class="mi" data-m="${id}">${esc(t)}${d?'<small>In development</small>':''}</button>`).join('');
 $('#menuList').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
- if(m==='daily'){openDaily()}else if(m==='legends'){openLegends()}else if(m==='play'){buildPlay();go('play')}else if(m==='db'){go('db')}else if(m==='hist'){go('hist')}else if(m==='stats'){go('stats')}else if(m==='set'){go('set')}else if(m==='career'||m==='manager'||m==='owner'){openCareer()}else if(m==='multi'){openMP()}else if(m==='online'){openOnline()}else if(m==='create'){openCreate()}else if(m==='dp'){openDP()}else showDev(m)});
+ if(m==='daily'){openDaily()}else if(m==='legends'){openLegends()}else if(m==='replays'){openReplays()}else if(m==='play'){buildPlay();go('play')}else if(m==='db'){go('db')}else if(m==='hist'){go('hist')}else if(m==='stats'){go('stats')}else if(m==='set'){go('set')}else if(m==='career'||m==='manager'||m==='owner'){openCareer()}else if(m==='multi'){openMP()}else if(m==='online'){openOnline()}else if(m==='create'){openCreate()}else if(m==='dp'){openDP()}else showDev(m)});
 $('#news').innerHTML=[
  ['Champion','Liam O’Connor carries #1 into 2016 after a five-win 2015 title.'],
  ['Constructors','Speed Demon Racing are back-to-back constructors’ champions (2014, 2015).'],
@@ -1061,7 +1078,7 @@ function introCam(){const T=race.T,N=T.N,n=race.cars.length,t=1-Math.max(0,RS.in
  cam.position.set(T.x[i]+T.nx[i]*13,3.2+Math.sin(t*3)*.8,T.z[i]+T.nz[i]*13);cam.lookAt(T.x[j],.6,T.z[j]);cam.fov=48;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();cam.userData.lc=-1;
  $('#icA').classList.toggle('on',t<.42);$('#icB').classList.toggle('on',t>=.45&&t<.97)}
 function endIntro(){if(!RS)return;RS.intro=0;document.body.classList.remove('intro');$('#intro').classList.remove('on');$('#icA').classList.remove('on');$('#icB').classList.remove('on')}
-$('#bQ').onclick=e=>{e.stopPropagation();if(RS&&RS.cfg.qref&&isFinite(RS.me.best))endSession()};
+$('#bQ').onclick=e=>{e.stopPropagation();if(RS&&RS.cfg.mgr&&RS.cfg.mode==='quali'){mgrTake(RS.me);return}if(RS&&RS.cfg.qref&&isFinite(RS.me.best))endSession()};
 $('#crBack').onclick=()=>{if(CRV.ed){CRV.ed=null;renderCr()}else go('menu')};
 $('#iSkip').onclick=()=>{if(RS&&RS.intro>0)RS.intro=.0001};
 // ---------- HUD ----------
@@ -1086,9 +1103,10 @@ function hud(){
  if(r.msgs.length>RS.msgN){RS.msgN=r.msgs.length;const rc=$('#rc'),mt=r.msgs[r.msgs.length-1].text;rc.textContent=mt;rc.style.borderLeftColor=/^Pit/.test(mt)?'#5ec8ff':/^Fastest/.test(mt)?'#c58cff':/^Retire/.test(mt)?'#ff2b3f':/Chequered/.test(mt)?'#ffffff':'#ffc72e';rc.style.display='block';RS.rcT=4}
  const L=$('#lights');if(r.phase==='grid'){[...L.children].forEach((e,i)=>e.classList.toggle('on',i<r.lights))}else L.style.display='none';
  if(RS.cfg.qref){qHud(r,me);if(RS.cfg.daily)dHud(me)}else radioTick(r,me);if(RS.cfg.mgr)mgrHud(r);try{lapTick(r,me)}catch(e){}}
+function mgrTake(c){const r=race;if(!r||!c||c.fin||!isFinite(c.best))return;c.fin=true;c.finT=r.t;c.finPos=++r.fin;if(!r.leaderDone)r.leaderDone=r.t;c.lf=.6;mgrQHud(r);try{radio(`${c.name} takes the time: ${SIM.fmt(c.best)}`)}catch(e){}}
 function mgrQHud(r){const box=$('#mctl'),mine=r.cars.filter(c=>c.team===RS.cfg.hl),Q=RS.cfg.qref||[];
  if(!box.children.length){box.innerHTML=mine.map(c=>`<div class="mc" data-c="${esc(c.code)}"><b></b><div class="sb"><button data-qt="take">Take the time</button></div></div>`).join('');
-  box.onclick=e=>{const b=e.target.closest('[data-qt]');if(!b||!race)return;const c=race.cars.find(x=>x.code===b.closest('.mc').dataset.c);if(c&&!c.fin&&isFinite(c.best)){c.fin=true;c.finT=race.t;c.finPos=++race.fin;c.lf=.6;mgrQHud(race)}}}
+  box.onclick=e=>{const b=e.target.closest('[data-qt]');if(!b||!race)return;const c=race.cars.find(x=>x.code===b.closest('.mc').dataset.c);if(c)mgrTake(c)}}
  mine.forEach(c=>{const el=box.querySelector(`[data-c="${CSS.escape(c.code)}"]`);if(!el)return;const has=isFinite(c.best),P=has?Q.filter(x=>x.t<c.best).length+1:0;
   el.querySelector('b').textContent=`${c.name} · ${c.wait&&r.t<c.wait?'waiting in the pits ('+Math.ceil(c.wait-r.t)+'s)':c.fin?'done':c.lap<1?'out lap':'lap '+Math.min(r.laps,c.lap+1)+' of '+r.laps}${has?' · best '+SIM.fmt(c.best)+' (P'+P+')':' · no time yet'}`;
   const tb=el.querySelector('[data-qt]');tb.disabled=!has||c.fin;tb.textContent=c.fin?'Time taken':'Take the time'})}
@@ -1176,11 +1194,12 @@ function THREE_V(){return window.THREE?new THREE.Vector3():null}
 function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(race&&scene){
+ if(RP&&RP.scene&&screen==='rp'){rpTick(dt);R3.setScissorTest(false);R3.setViewport(0,0,innerWidth,innerHeight);R3.render(RP.scene,RP.cam)}
+ else if(race&&scene){
   if(RS.cer){cerTick(dt);if(RS&&RS.cer){R3.setScissorTest(false);R3.setViewport(0,0,innerWidth,innerHeight);R3.render(scene,cam)}}
   else if(RS.intro>0){RS.intro-=dt;drawRace(dt);introCam();R3.render(scene,cam);if(RS.intro<=0)endIntro()}
   else{
-  if(!paused||RS.cfg.online){let pc;if(RS.cfg.mp){const a=readScheme(RS.cfg.mp[0],dt,0),b=readScheme(RS.cfg.mp[1],dt,1);pc=c=>assist(c===RS.p2?b:a,c,RS.cfg.mp[c===RS.p2?1:0])}else pc=playerCtl(readInput(dt));acc+=dt;let n=0;while(acc>=1/60&&n<5){SIM.step(race,1/60,pc);acc-=1/60;n++}if(n===5)acc=0;if(RS.cfg.reel){if(!RS.rec)recStart();try{recTick()}catch(e){RS.cfg.reel=0}}}
+  if(!paused||RS.cfg.online){let pc;if(RS.cfg.mp){const a=readScheme(RS.cfg.mp[0],dt,0),b=readScheme(RS.cfg.mp[1],dt,1);pc=c=>assist(c===RS.p2?b:a,c,RS.cfg.mp[c===RS.p2?1:0])}else pc=playerCtl(readInput(dt));acc+=dt;let n=0;while(acc>=1/60&&n<5){SIM.step(race,1/60,pc);acc-=1/60;n++}if(n===5)acc=0;if(RS.cfg.reel){if(!RS.rec)recStart();try{recTick()}catch(e){RS.cfg.reel=0}}if(!RS.cfg.mode||RS.cfg.mode==='race')try{rpRecTick()}catch(e){}}
   drawRace(dt);
   RS.hudT-=dt;if(RS.hudT<=0){hud();RS.hudT=.1}
   if(RS.rcT>0){RS.rcT-=dt;if(RS.rcT<=0)$('#rc').style.display='none'}
@@ -1278,7 +1297,7 @@ $('#cerGo').onclick=endCer;
 // ---------- results ----------
 function showResults(){
  const r=race,sc=SCORING[RS.cfg.sc].p,o=r.order,lead=o[0];stopSound();
- $('#resT').textContent=`${CIRC[RS.cfg.circ][0]} · result`;
+ $('#resT').textContent=`${CIRC[RS.cfg.circ][0]} · result`;$('#resRp').style.display=HAS3D&&RS.rp&&RS.rp.f.length>=12?'':'none';$('#resRp').textContent='Watch replay';
  const tnm=t=>RS.cfg.career?tn(t):TEAMS[t].n,pw=o[0]&&(o[0].player||o[0].team===RS.cfg.hl);
  $('#pod').innerHTML=(pw?`<div class="conf" aria-hidden="true">${Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${(i%7)*.3}s;background:${['#ff2b3f','#ffc72e','#5ec8ff','#31d07c','#fff'][i%5]}"></i>`).join('')}</div>`:'')+[1,0,2].map(i=>o[i]?`<div class="pb" style="min-height:${[176,150,130][i]}px;border-top:4px solid ${tcol(o[i].team)}"><div class="pp">${portraitOf(o[i].code,o[i].team,o[i].name)}</div><b>${i+1}</b>${esc(o[i].name)}<small>${esc(tnm(o[i].team))}</small></div>`:'').join('');
  $('#pod').classList.toggle('celebrate',!!pw);
@@ -1292,6 +1311,7 @@ function showResults(){
  $('#resNote').textContent=RS.cfg.note||(car?'This result counts in your career save only; the official 2007–2015 records never change.':`Points use the ${SCORING[RS.cfg.sc].n} system. Play Now results are exhibition races and never change the official league records.`);
  go('res')}
 $('#resAgain').onclick=()=>startRace(lastCfg);
+$('#resRp').onclick=()=>{if(!RS)return;if(!RS.rpPack)RS.rpPack=rpPack();if(RS.rpPack)rpOpen(RS.rpPack,'res');else $('#resRp').textContent='No replay for this race'};
 $('#resMenu').onclick=()=>{const cb=RS&&(RS.cfg.career||RS.cfg.dp||RS.cfg.own)&&RS.cfg.onDone,res=RS&&RS.result;disposeRace();if(cb)cb(res);else go('menu')};
 // ===================== DAILY CHALLENGE =====================
 const DLY_LINK='https://claude.ai/artifact/3h7bHA1PW5t2SqRmEAPBHX';
@@ -2242,9 +2262,9 @@ function raStart(){if(RA.C)return;try{const C=new (window.AudioContext||window.w
 function raStop(){if(RA.C){try{RA.C.close()}catch(e){}RA.C=null}}
 function raMute(on){RA.on=on;try{localStorage.setItem('frl-rsnd',on?'1':'0')}catch(e){}if(RA.C){if(on&&RA.C.resume)RA.C.resume();RA.M.gain.setTargetAtTime(on?1:0,RA.C.currentTime,.03)}}
 function raCheer(){const C=RA.C;if(!C)return;const t=C.currentTime,s=C.createBufferSource();s.buffer=RA.nb;s.loop=true;const f=C.createBiquadFilter();f.type='bandpass';f.Q.value=.7;f.frequency.setValueAtTime(450,t);f.frequency.linearRampToValueAtTime(1300,t+.7);const g=C.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.3);g.gain.exponentialRampToValueAtTime(.001,t+2.4);s.connect(f);f.connect(g);g.connect(RA.M);s.start(t);s.stop(t+2.5)}
-function raTick(c,t){const C=RA.C;if(!C||!c||!c.f||c.f.length<2)return;const nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,hold=tt>nf-1,now=C.currentTime;
+function raTick(c,t){const C=RA.C;if(!C||!c||!c.f||c.f.length<2||!isFinite(t))return;const nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,hold=tt>nf-1,now=C.currentTime;
  const pos=(k,x)=>{const i=Math.max(0,Math.min(nf-1.001,x)),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)];return [A[k*3]+(B[k*3]-A[k*3])*fr,A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr]};
- const fk=c.fc||0,F=pos(fk,tt),Fh=c.f[Math.min(nf-1,Math.floor(tt))][fk*3+2],ang=Math.PI+Fh,co=Math.cos(ang),si=Math.sin(ang);
+ const fk=c.fc||0,F=pos(fk,tt),Fh=(c.f[Math.max(0,Math.min(nf-1,Math.floor(tt)))]||c.f[0])[fk*3+2],ang=Math.PI+Fh,co=Math.cos(ang),si=Math.sin(ang);
  RA.cars.forEach((u,k)=>{if(k>=c.cars.length||hold){u.g.gain.setTargetAtTime(0,now,.12);return}
   const p=pos(k,tt),q=pos(k,tt-1),v=Math.hypot(p[0]-q[0],p[1]-q[1])*10,dx=p[0]-F[0],dz=p[1]-F[1],dist=Math.hypot(dx,dz),sx=dx*co-dz*si,fq=52+Math.min(95,v)*2.3+k*3;
   u.o.frequency.setTargetAtTime(fq,now,.06);u.o2.frequency.setTargetAtTime(fq,now,.06);u.f.frequency.setTargetAtTime(500+Math.min(95,v)*14,now,.08);
@@ -2257,13 +2277,13 @@ function savedReels(){return (soc().lr||[]).slice().reverse().map(x=>{if(!x.sim)
 function reelSave(c,on){const S=soc(),k=rkey(c);S.lr=(S.lr||[]).filter(x=>rkey(x)!==k);if(on){S.lr.push(c.sim?{sim:c.sim,title:c.title,by:c.by,ser:c.ser,y:c.y,r:c.r,circ:c.circ,lk:c.lk}:Object.assign({},c));if(S.lr.length>25)S.lr.shift()}csave()}
 function openReels(L0){const L=L0||reelList(),m=$('#reelM'),sv=new Set((soc().lr||[]).map(rkey));
  m.innerHTML=`<button class="rclose" id="reelX" aria-label="Close reels">✕</button><button class="rclose" id="reelSnd" style="top:max(62px,calc(env(safe-area-inset-top) + 52px));font-size:18px" aria-label="${RA.on?'Mute':'Unmute'}">${RA.on?'🔊':'🔇'}</button><div class="rsc" id="reelS">${L.map((c,i)=>`<div class="rit" data-ri="${i}"><canvas></canvas><div class="rtop">${c.real?'<b style="color:#ff2b3f">● RACE FOOTAGE</b>':'<b style="color:#5ec8ff">◆ SIMULATED HIGHLIGHT</b>'} · ${esc(sName(c.ser||'FRL'))} · ${esc(CIRC[c.circ][0])} ${c.y||''}</div><div class="rbot"><b>${esc(hnd(c.by))}</b><p>${esc(c.title||'')}</p></div><button class="rlk${sv.has(rkey(c))?' on':''}" data-rl="${i}" aria-label="Like and save">♥<br><small>${fmtN(c.lk||(c.lk=2000+Math.round(Math.random()*40000)))}</small></button></div>`).join('')||`<div class="rit"><div class="rbot"><p>${L0?'No liked reels yet.':'No highlights yet. Race a round first.'}</p></div></div>`}</div>`;
- m.classList.add('on');REEL={L,act:0,t:0,run:true};raStart();$('#reelSnd').onclick=e=>{e.stopPropagation();raMute(!RA.on);const b=$('#reelSnd');b.textContent=RA.on?'🔊':'🔇';b.setAttribute('aria-label',RA.on?'Mute':'Unmute')};
+ m.classList.add('on');REEL={L,act:0,t:0,run:true,g3:HAS3D&&!!R3};raStart();$('#reelSnd').onclick=e=>{e.stopPropagation();raMute(!RA.on);const b=$('#reelSnd');b.textContent=RA.on?'🔊':'🔇';b.setAttribute('aria-label',RA.on?'Mute':'Unmute')};
  const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6){REEL.act=+e.target.dataset.ri;REEL.t=0}},{root:$('#reelS'),threshold:[.6]});$$('#reelS .rit').forEach(x=>io.observe(x));
- $('#reelX').onclick=()=>{REEL.run=false;raStop();io.disconnect();m.classList.remove('on');m.innerHTML='';if(screen==='hub'&&hubTab==='soc')renderHub()};
+ $('#reelX').onclick=()=>{REEL.run=false;raStop();reel3DOff();io.disconnect();m.classList.remove('on');m.innerHTML='';if(screen==='hub'&&hubTab==='soc')renderHub()};
  m.onclick=e=>{const b=e.target.closest('[data-rl]');if(!b)return;const c=L[+b.dataset.rl],on=!b.classList.contains('on');b.classList.toggle('on',on);c.lk+=on?1:-1;b.querySelector('small').textContent=fmtN(c.lk);reelSave(c,on)};
- let lt=performance.now();const tick=now=>{if(!REEL||!REEL.run)return;requestAnimationFrame(tick);const dt=Math.min(.05,(now-lt)/1000);lt=now;REEL.t+=dt;const el=$$('#reelS .rit')[REEL.act],c=L[REEL.act];if(el&&c){drawReel(el.querySelector('canvas'),c,REEL.t);raTick(c,REEL.t)}};requestAnimationFrame(tick)}
+ let lt=performance.now();const tick=now=>{if(!REEL||!REEL.run)return;requestAnimationFrame(tick);const dt=Math.min(.05,(now-lt)/1000);lt=now;REEL.t+=dt;const el=$$('#reelS .rit')[REEL.act],c=L[REEL.act];if(el&&c){const cv=el.querySelector('canvas');if(!(REEL.g3&&reel3D(cv,c,REEL.t,dt)))drawReel(cv,c,REEL.t);raTick(c,REEL.t)}};requestAnimationFrame(tick)}
 function drawReel(cv,c,t){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!c.f||c.f.length<2)return;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
- const g=cv.getContext('2d'),T=trkOf(c.circ),nc=c.cars.length,nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,i=Math.min(nf-1.001,tt),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)];
+ const g=cv.getContext('2d'),T=trkOf(c.circ),nc=c.cars.length,nf=c.f.length,dur=nf/10+1.2,tt=(t%dur)*10,i=Math.max(0,Math.min(nf-1.001,tt||0)),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)]||A;if(!A)return;
  const P=k=>{const x=A[k*3]+(B[k*3]-A[k*3])*fr,z=A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr;let dh=B[k*3+2]-A[k*3+2];if(dh>Math.PI)dh-=2*Math.PI;if(dh<-Math.PI)dh+=2*Math.PI;return [x,z,A[k*3+2]+dh*fr]};
  const fc=P(c.fc||0),sc=Math.min(W,H)/40*dpr;
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#2c5a2e';g.fillRect(0,0,cv.width,cv.height);
@@ -2881,6 +2901,77 @@ function careerToMgr(t){const p=me();if(!p)return;const rep=retRep(p),nm_=p.n.sp
  addNews(`${p.n} swaps the cockpit for the pit wall: the former driver is the new team principal of ${tn(t)}`,'market');csave();mTab='ov';openMgr()}
 function careerToOwn(){const p=me();if(!p)return;const nm_=p.n.split(' ');delete p.player;CS.pid=null;CS.retired=false;CS.off={stage:'own',moves:(CS.off&&CS.off.moves)||[],prize:0,df:0};
  newOwner({first:nm_[0],last:nm_.slice(1).join(' ')||'',nat:p.nat,age:p.age,bg:'drv',skin:1,hs:'short',hc:1});CS.owner.av=p.av||null;CS.owner.since=CS.season+1;csave();renderOwn()}
+
+// ===================== REPLAYS & 3D REELS =====================
+let RP=null;const RPDT=.25;
+function rpRecTick(){const r=race;if(!r||!RS||RS.cer)return;if(!RS.rp)RS.rp={f:[],o:[],nt:0};const R=RS.rp;if(r.phase!=='race'||r.t<R.nt||R.f.length>9000)return;R.nt=r.t+RPDT;
+ R.f.push(r.cars.flatMap(c=>[Math.round(c.x*10),Math.round(c.z*10),Math.round(c.h*100)]));if(R.f.length%4===1)R.o.push(r.order.map(c=>r.cars.indexOf(c)))}
+function rpPack(){const r=race,R=RS&&RS.rp;if(!r||!R||R.f.length<12)return null;const enc=[];let prev=null;for(const f of R.f){enc.push(prev?f.map((v,i)=>v-prev[i]):f);prev=f}
+ const ci=RS.cfg.circ,win=r.order.find(c=>!c.dnf),mode=RS.cfg.dp?'Dream Paddock':RS.cfg.mgr?'Manager':RS.cfg.own?'League':RS.cfg.mp?'Multiplayer':RS.cfg.online?'Online':RS.cfg.career?'Career':'Play Now';
+ return {meta:{id:'rp'+Date.now(),circ:ci,w:r.w,laps:r.laps,date:new Date().toLocaleDateString('en-CA'),y:CS&&RS.cfg.career?CS.season:null,mode,title:`${CIRC[ci][0]}${CS&&RS.cfg.career&&CS.season?' '+CS.season:''} · ${mode}`,win:win?win.name:'',
+  cars:r.cars.map(c=>({code:c.code,name:c.name,tag:c.tag,team:c.team,label:c.label||c.tag,helm:c.helm,helm2:c.helm2,c1:(TEAMS[c.team]||{}).c1,c2:(TEAMS[c.team]||{}).c2})),me:Math.max(0,r.cars.indexOf(RS.me)),n:R.f.length},d:{f:enc,o:R.o}}}
+function rpDecode(f){const out=[];let prev=null;for(const x of f){const cur=prev?x.map((v,i)=>v+prev[i]):x.slice();out.push(cur);prev=cur}return out}
+const rpWrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+function pbCars(sc,cars){return cars.map(c=>{const tmp=!TEAMS[c.team];if(tmp)TEAMS[c.team]={n:'',c1:c.c1||'#888',c2:c.c2||'#222'};const g=makeCar(c.team,c.label||c.tag||'',c.code||c.tag||'x',c.helm,c.helm2);if(tmp)delete TEAMS[c.team];sc.add(g);return g})}
+function pbDispose(sc){if(!sc)return;sc.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of[].concat(o.material)){if(m.map)m.map.dispose();m.dispose()}}})}
+function pbPose(meshes,P,Pn,dt){meshes.forEach((m,k)=>{const p=P[k];if(!p)return;m.position.set(p[0],0,p[1]);m.rotation.y=p[2];const v=Pn&&Pn[k]?Math.hypot(Pn[k][0]-p[0],Pn[k][1]-p[1])/RPDT:0;if(m.wheels)for(const w of m.wheels){w.children[0].rotation.x+=v*dt/.36}})}
+function trkNear(T,x,z,hint){let bi=hint||0,bd=1e18;const N=T.N,scan=hint==null?[0,N]:[-20,60];for(let k=scan[0];k<scan[1];k++){const i=hint==null?k:((hint+k)%N+N)%N,d=(T.x[i]-x)**2+(T.z[i]-z)**2;if(d<bd){bd=d;bi=i}}return bi}
+function camChase(cam,p,dt,snap){const dx=Math.sin(p[2]),dz=Math.cos(p[2]),u=cam.userData;u.tv=u.tv||THREE_V();u.tv.set(p[0]-dx*9.5,3.3,p[1]-dz*9.5);if(snap||!u.ok)cam.position.copy(u.tv);else cam.position.lerp(u.tv,Math.min(1,dt*6));u.ok=1;cam.lookAt(p[0]+dx*8,1,p[1]+dz*8);cam.fov=62}
+function camOnboard(cam,p){const dx=Math.sin(p[2]),dz=Math.cos(p[2]);cam.position.set(p[0]+dx*.1,1.05,p[1]+dz*.1);cam.lookAt(p[0]+dx*30,.8,p[1]+dz*30);cam.fov=75;cam.userData.ok=0}
+function camTV(cam,T,p,idx){const N=T.N,k=Math.floor(idx/45)*45+20,i=k%N,sd=(Math.floor(idx/45)%2)?1:-1;cam.position.set(T.x[i]+T.nx[i]*34*sd,11,T.z[i]+T.nz[i]*34*sd);cam.lookAt(p[0],1,p[1]);cam.fov=40;cam.userData.ok=0}
+// ---------- replay viewer ----------
+function rpOpen(rp,back){if(!HAS3D||!R3||!rp)return;rpClose(true);const m=rp.meta,T=SIM.buildTrack(TRK[m.circ],TLEN[m.circ]),pf=TFANS,sc=buildRaceScene(T,m.circ,m.w||0),fans=TFANS;TFANS=pf;
+ const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,3000);
+ RP={rp,m,T,scene:sc,fans,meshes:pbCars(sc,m.cars),F:rpDecode(rp.d.f),O:rp.d.o||[],cam,t:0,sp:1,play:true,fol:m.me||0,cm:'chase',idx:null,uiT:0,back:back||screen};RP.dur=(RP.F.length-1)*RPDT;
+ rpUI();go('rp')}
+function rpClose(silent){if(!RP)return;const b=RP.back;pbDispose(RP.scene);RP=null;if(!silent)go(b==='rp'?'menu':b)}
+function rpAt(t){const F=RP.F,i=Math.min(F.length-1.001,Math.max(0,t/RPDT)),a=Math.floor(i),fr=i-a,A=F[a],B=F[Math.min(F.length-1,a+1)],n=RP.m.cars.length,P=[];
+ for(let k=0;k<n;k++){const h0=A[k*3+2]/100,h1=B[k*3+2]/100;P.push([(A[k*3]+(B[k*3]-A[k*3])*fr)/10,(A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr)/10,h0+rpWrap(h1-h0)*fr])}return P}
+function rpTick(dt){const R=RP;if(R.play){R.t=Math.min(R.dur,R.t+dt*R.sp);if(R.t>=R.dur)R.play=false}
+ const P=rpAt(R.t),Pn=rpAt(Math.min(R.dur,R.t+RPDT));pbPose(R.meshes,P,Pn,R.play?dt*R.sp:0);
+ const pf=TFANS;TFANS=R.fans;try{fanPose(dt,P.map((p,k)=>({x:p[0],z:p[1],fin:false,v:Pn[k]?Math.hypot(Pn[k][0]-p[0],Pn[k][1]-p[1])/RPDT:0})))}catch(e){}TFANS=pf;
+ const p=P[R.fol]||P[0];R.idx=trkNear(R.T,p[0],p[1],R.idx);
+ if(R.cm==='onboard')camOnboard(R.cam,p);else if(R.cm==='tv')camTV(R.cam,R.T,p,R.idx);else camChase(R.cam,p,dt,R.snap);R.snap=0;
+ R.cam.aspect=innerWidth/innerHeight;R.cam.updateProjectionMatrix();
+ R.uiT-=dt;if(R.uiT<=0){R.uiT=.2;rpUIUpd()}}
+function rpFmt(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')}
+function rpUI(){const R=RP,m=R.m;$('#rpTitle').innerHTML=`<b>${esc(m.title)}</b><br><small class="muted">${m.win?'Winner: '+esc(m.win):''}</small>`;
+ $('#rpCar').innerHTML=m.cars.map((c,i)=>opt(i,(i===m.me?'★ ':'')+c.name,R.fol)).join('');$('#rpSl').max=Math.round(R.dur*10);
+ const saved=rpIdx().some(x=>x.id===m.id);$('#rpSave').textContent=saved?'Saved':'Save replay';$('#rpSave').disabled=saved;$('#rpMsg').textContent='';rpUIUpd()}
+function rpUIUpd(){const R=RP;if(!R)return;$('#rpTm').textContent=`${rpFmt(R.t)} / ${rpFmt(R.dur)}`;const sl=$('#rpSl');if(document.activeElement!==sl)sl.value=Math.round(R.t*10);$('#rpPl').textContent=R.play?'⏸ Pause':'▶ Play';
+ $$('#rpBar [data-rsp]').forEach(b=>b.classList.toggle('on',+b.dataset.rsp===R.sp));$$('#rpBar [data-rcm]').forEach(b=>b.classList.toggle('on',b.dataset.rcm===R.cm));
+ const o=R.O[Math.min(R.O.length-1,Math.floor(R.t/RPDT/4))]||[];$('#rpTow').innerHTML=o.slice(0,10).map((k,i)=>{const c=R.m.cars[k];return c?`<div${k===R.fol?' style="color:#ffc72e"':''}><b>${i+1}</b> <i style="display:inline-block;width:4px;height:11px;background:${(TEAMS[c.team]||c).c1||c.c1||'#888'}"></i> ${esc(c.tag||c.name)}</div>`:''}).join('')}
+document.addEventListener('click',e=>{if(!RP)return;const b=e.target.closest('#s-rp button');if(!b)return;
+ if(b.id==='rpX')return rpClose();if(b.id==='rpPl'){if(RP.t>=RP.dur)RP.t=0;RP.play=!RP.play}
+ else if(b.dataset.rsp)RP.sp=+b.dataset.rsp;else if(b.dataset.rcm){RP.cm=b.dataset.rcm;RP.snap=1}
+ else if(b.id==='rpSave'){const ms=rpSave(RP.rp);rpUI();$('#rpMsg').textContent=ms;return}
+ rpUIUpd()});
+document.addEventListener('input',e=>{if(!RP)return;if(e.target.id==='rpSl'){RP.t=+e.target.value/10;RP.snap=1;rpUIUpd()}});
+document.addEventListener('change',e=>{if(!RP)return;if(e.target.id==='rpCar'){RP.fol=+e.target.value;RP.idx=null;RP.snap=1;rpUIUpd()}});
+// ---------- saved replays ----------
+function rpIdx(){try{return JSON.parse(localStorage.getItem('frl-rp-idx')||'[]')}catch(e){return []}}
+function rpSave(rp){const idx=rpIdx();if(idx.some(x=>x.id===rp.meta.id))return 'Already in Saved Replays.';if(idx.length>=12)return 'You have 12 saved replays. Delete one in Saved Replays first.';
+ try{localStorage.setItem('frl-rp-'+rp.meta.id,JSON.stringify(rp.d));idx.unshift(rp.meta);localStorage.setItem('frl-rp-idx',JSON.stringify(idx));return 'Saved to Saved Replays.'}catch(e){try{localStorage.removeItem('frl-rp-'+rp.meta.id)}catch(_){}return 'Not enough space on this device. Delete a saved replay first.'}}
+function rpLoad(id){const meta=rpIdx().find(x=>x.id===id);if(!meta)return null;try{const d=JSON.parse(localStorage.getItem('frl-rp-'+id)||'null');return d?{meta,d}:null}catch(e){return null}}
+function openReplays(){go('rps');renderReplays()}
+function renderReplays(){const L=rpIdx();$('#rpsB').innerHTML=L.length?`<p class="note">Your saved races. Watch them from any driver’s view or the TV cameras, at any speed. Replays are kept on this device.</p><div class="grid2">${L.map(m=>`<div class="card"><h3>${flagImg(m.circ,16)} ${esc(m.title)}</h3><p class="muted" style="margin:0">${esc(m.date)} · ${m.laps} laps · ${m.cars.length} cars${m.win?' · winner '+esc(m.win):''}${m.cars[m.me]?' · you: '+esc(m.cars[m.me].name):''}</p><div class="btns" style="margin-top:8px"><button class="btn" data-rps="w:${m.id}">Watch</button><button class="btn sec" data-rps="d:${m.id}">Delete</button></div></div>`).join('')}</div>`:'<div class="card"><h3>No saved replays</h3><p class="muted">After a race, tap Watch replay on the results screen, then Save replay.</p></div>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rps]');if(!b)return;const [k,id]=b.dataset.rps.split(':');
+ if(k==='w'){const rp=rpLoad(id);if(rp)rpOpen(rp,'rps');else{b.textContent='Couldn’t load';}}
+ else if(k==='d'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to delete';return}try{localStorage.removeItem('frl-rp-'+id);localStorage.setItem('frl-rp-idx',JSON.stringify(rpIdx().filter(x=>x.id!==id)))}catch(e){}renderReplays()}});
+// ---------- 3D reels ----------
+let RB=null;
+function reel3D(cv,c,t,dt){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!c.f||c.f.length<2||!isFinite(t))return false;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ if(!RB||RB.circ!==c.circ){reel3DOff();const T=trkOf(c.circ),pf=TFANS,sc=buildRaceScene(T,c.circ,0);RB={circ:c.circ,T,scene:sc,fans:TFANS,cam:new THREE.PerspectiveCamera(55,W/H,.1,3000)};TFANS=pf}
+ if(RB.c!==c){if(RB.meshes)for(const m of RB.meshes){RB.scene.remove(m);pbDispose(m)}RB.meshes=pbCars(RB.scene,c.cars.map((x,i)=>({team:'__RL'+i,c1:x.c1,c2:x.c2,label:x.n||x.tag,tag:x.tag,code:x.tag+i})));RB.c=c;RB.idx=null}
+ const nf=c.f.length,dur=nf/10+1.2,tt=Math.min(nf-1.001,(t%dur)*10),P_=x=>{const i=Math.max(0,Math.min(nf-1.001,x||0)),a=Math.floor(i),fr=i-a,A=c.f[a],B=c.f[Math.min(nf-1,a+1)],o=[];for(let k=0;k<c.cars.length;k++){const h0=A[k*3+2];o.push([A[k*3]+(B[k*3]-A[k*3])*fr,A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr,h0+rpWrap(B[k*3+2]-h0)*fr])}return o};
+ const P=P_(tt),Pn=P_(tt+2.5);pbPose(RB.meshes,P,Pn.map((p,k)=>[P[k][0]+(p[0]-P[k][0])*RPDT/.25,P[k][1]+(p[1]-P[k][1])*RPDT/.25]),dt);
+ const pf=TFANS;TFANS=RB.fans;try{fanPose(dt,P.map(p=>({x:p[0],z:p[1],fin:false,v:50})))}catch(e){}TFANS=pf;
+ const p=P[c.fc||0];RB.idx=trkNear(RB.T,p[0],p[1],RB.idx);const cam=RB.cam,ph=tt/nf;
+ if(ph<.45){if(RB.tvI==null||RB.tvC!==c||t%dur<.1){RB.tvC=c;const q=P_(nf*.3)[c.fc||0];RB.tvI=(trkNear(RB.T,q[0],q[1])+8)%RB.T.N}const i=RB.tvI,T=RB.T;cam.position.set(T.x[i]+T.nx[i]*24,5,T.z[i]+T.nz[i]*24);cam.lookAt(p[0],1,p[1]);cam.fov=38;cam.userData.ok=0}
+ else camChase(cam,p,dt,false);
+ cam.aspect=W/H;cam.updateProjectionMatrix();
+ try{R3.render(RB.scene,cam);const g=cv.getContext('2d'),src=R3.domElement,sw=src.width,sh=src.height,ar=cv.width/cv.height;let cw=sw,ch=sw/ar;if(ch>sh){ch=sh;cw=sh*ar}g.drawImage(src,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,cv.width,cv.height);return true}catch(e){return false}}
+function reel3DOff(){if(!RB)return;pbDispose(RB.scene);RB=null}
 
 // ===================== MANAGER =====================
 const AREAS=[['aero','Aerodynamics',.17],['eng','Engine performance',.15],['brk','Braking',.1],['grp','Mechanical grip',.12],['tyr','Tyre wear',.08],['rel','Reliability',.1],['cor','Cornering',.15],['str','Straight-line speed',.13]];
@@ -3865,6 +3956,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:30,d:'December 19, 2026',t:'Replays and 3D reels',items:['Watch a replay of any race from the results screen: follow any driver with the chase cam or onboard, or switch to the TV cameras. Play it at ¼× up to 4×, pause, and jump around with the slider.','Save the replays you like: they go to Saved Replays in the menu (up to 12, kept on this device).','Reels on social are now in 3D, with TV-style shots and chase cameras.','Manager Mode: Take the time now stops only the driver you choose.']},
 {id:29,d:'December 19, 2026',t:'Manager Mode: you call the pit stops',items:['When you watch a race in Manager Mode, your drivers only pit when you tell them. Each driver has Box buttons for every tyre (tap again to cancel), plus their tyre wear and damage so you know when it’s time.','Simulated races still use the team’s own strategy.']},
 {id:28,d:'December 19, 2026',t:'Fair damage for everyone',items:['Damage now works exactly the same for AI drivers as for you: the same contact or wall hit causes the same damage, and the same damage costs the same speed and grip. AI drivers with damage now also slow down for corners the way you have to.']},
 {id:27,d:'December 19, 2026',t:'Qualifying in Dream Paddock and Manager Mode',items:['Dream Paddock races now start with a simulated qualifying session that sets the grid. You see the times before the race starts.','Manager Mode: watch your drivers qualify. Your second driver leaves the pits 30 seconds after the first so they don’t get in each other’s way. Take each driver’s time whenever you like, or let them keep going and try to improve, at the risk of a slower lap.']},
