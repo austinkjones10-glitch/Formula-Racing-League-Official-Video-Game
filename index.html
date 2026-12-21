@@ -1632,7 +1632,7 @@ function wantOutCheck(moves){for(const d of Object.values(CS.drv))if(d.wantOut&&
  if(CS.mode!=='mgr'){release(d,moves,`${tn(t)} agree to release ${d.n}`);delete d.wantOut}}
 function seasonCore(cb){const y=CS.season,rec={y},tw={};
  for(const rr of CS.res.FRL){if(!rr)continue;rr.o.filter(x=>!x[2]).slice(0,3).forEach((x,i)=>{const o=tw[x[1]]=tw[x[1]]||{w:0,p:0};o.p++;if(!i)o.w++})}
- rec.tw=tw;rec.dw={};for(const rr of CS.res.FRL){const w=rr&&rr.o.find(x=>!x[2]);if(w)rec.dw[w[0]]=(rec.dw[w[0]]||0)+1}
+ rec.tw=tw;try{rec.rc={};for(const sr of ['FRL','F2','FDL'])if(CS.res[sr]&&CS.res[sr].some(Boolean))rec.rc[sr]=lhRc(CS.res[sr])}catch(e){}rec.dw={};for(const rr of CS.res.FRL){const w=rr&&rr.o.find(x=>!x[2]);if(w)rec.dw[w[0]]=(rec.dw[w[0]]||0)+1}
  for(const s of ['FRL','F2','FDL']){if(s!=='FRL'&&CS.noJr)continue;const sd=standings(s);if(!sd.d.length)continue;rec[s]={d:sd.d.map(([id,pts])=>[id,pts,CS.drv[id]?CS.drv[id].team:null]),t:sd.t};
   const ch=CS.drv[sd.d[0][0]];
   if(s==='FRL')ch.st.t++;else{ch.jst=ch.jst||{s:0,w:0,p:0,pts:0,pol:0,t:0};ch.jst.t++}
@@ -1793,24 +1793,102 @@ function renderHub(){const p=me(),T=TEAMS[p.team],sd=standings(p.ser),pos=sd.d.f
  <div class="card"><h3>${p.ser==='FDL'?`FDL: ${FDLR.filter(x=>x<CS.round).length} of 4 races done`:`Next: round ${CS.round+1} of 10`}</h3><p style="font-size:24px;margin:6px 0">${flagImg(CS.round,20)} <b>${esc(ci[0])}</b>${isIndoor(CS.round)?' <span class="dev">Indoor</span>':''} <span class="muted" style="font-size:16px">${esc(ci[1])}</span></p><p class="muted">${CS.wk?'Weekend in progress':'Practice, qualifying and race: drive or simulate each session.'}</p><button class="btn" id="hubGo">${fdlOff()?`Skip ahead to the next FDL round (${esc(CIRC[FDLR.find(x=>x>CS.round)]?CIRC[FDLR.find(x=>x>CS.round)][0]:'season end')})`:'Go to race weekend'}</button></div></div>
  <div class="tabs" style="margin-top:16px">${HT.map(([k,t])=>`<button class="${k===hubTab?'on':''}" data-ht="${k}">${t}${k==='msg'&&unread()?' ('+unread()+')':''}${k==='life'&&CS.life&&CS.life.kids.some(x=>!x.n)?' (!)':''}${k==='pod'&&CS.podInv?' 🎙':''}</button>`).join('')}</div><div id="hubTab">${hubBody()}</div>`}
 function rowsD(list,hl){const cw=CS.cl?Object.entries(CS.cl).filter(([k])=>k.startsWith(CS.season)&&k.endsWith('d')).map(x=>x[1]):[];return list.map(([id,v],i)=>{const d=CS.drv[id];return `<div class="row" ${hl&&id===hl?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm">${pl((id))}${i===0&&cw.includes(id)?' <b style="color:var(--warn);font-size:12px">🏆 CHAMPION</b>':''}<small>${esc(d&&TEAMS[d.team]?tn(d.team):d&&d.ser==='RET'?'Retired':'')}</small></span><span class="v">${v}</span></div>`}).join('')}
-function leagueHist(){
- const tnm=c=>c==='CAB'?'Cheese and Brawn':tn(c),sw=c=>`<span class="sw" style="background:${(TEAMS[c==='CAB'?'MON':c]||{}).c1||'#888'}"></span>`;
- const tbl=(rows,f)=>rows.map((r,i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${f(r)}</span><span class="v">${r[1]}</span></div>`).join('');
+// ---------- league history inside a save: seasons, junior series, all-time drivers, teams, records ----------
+let LHT='seas';
+const LHTABS=[['seas','Seasons'],['jr','F2 & FDL'],['drv','All-time drivers'],['team','Teams'],['rec','Records']];
+function leagueHist(){const tabs=`<div class="tabs" style="margin-bottom:12px">${LHTABS.map(([k,t])=>`<button class="${k===LHT?'on':''}" data-lht="${k}">${t}</button>`).join('')}</div>`;
+ let b='';try{b=LHT==='jr'?lhJr():LHT==='drv'?lhDrv():LHT==='team'?lhTeam():LHT==='rec'?lhRec():lhSeas()}catch(e){console.warn(e);b='<p class="muted">Couldn’t build this page.</p>'}return tabs+b}
+const lhTnm=c=>c==='CAB'?'Cheese and Brawn':c?tn(c):'',lhSw=c=>`<span class="sw" style="background:${(TEAMS[c==='CAB'?'MON':c]||{}).c1||(c?tcol(c):'#888')}"></span>`;
+const lhOffTo=()=>CS&&CS.hy?CS.hy-1:2015,lhOffNote=()=>CS&&CS.hy?(CS.hy>2007?`official record 2007–${CS.hy-1}`:'no official seasons before this save'):'official record 2007–2015';
+function lhTbl(rows,f,v,n){return rows.slice(0,n||10).map((r,i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${f(r)}</span><span class="v">${v?v(r):r[1]}</span></div>`).join('')||'<p class="muted">Nothing yet.</p>'}
+function lhCard(t,rows,f,v,n,note){return `<div class="card"><h3>${t}</h3>${note?`<p class="muted" style="margin:-4px 0 6px;font-size:13px">${note}</p>`:''}${lhTbl(rows,f,v,n)}</div>`}
+const lhAdd=(m,k,v)=>{if(k==null)return;m.set(k,(m.get(k)||0)+(v==null?1:v))},lhSort=m=>[...m.entries()].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+const lhDn=id=>pl(id),lhTN=c=>`<span style="display:inline-flex;align-items:center;gap:6px">${lhSw(c)}${esc(lhTnm(c))}</span>`;
+// race-by-race list stored for seasons played from this version on
+function lhRaces(rc){if(!rc||!rc.length)return '';return `<h4 style="margin-top:10px">Race winners</h4>${rc.map(x=>x?`<div class="row"><span class="p">${x[0]+1}</span><span class="nm">${esc(CIRC[x[0]][0])}<small>${pl(x[1])}${x[2]?' · 2nd '+esc(nmC(x[2])):''}${x[3]?' · 3rd '+esc(nmC(x[3])):''}${x[4]?' · pole '+esc(nmC(x[4])):''}</small></span><span class="v">${lhSw(x[6])}</span></div>`:'').join('')}`}
+function lhSeas(){
  const card=(y,tag,champ,cons,extra,body)=>`<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;list-style:none;display:flex;gap:12px;align-items:baseline;min-height:44px"><h3 style="margin:0">${y}</h3><span class="muted" style="font-size:13px">${tag}</span></summary>
   <p style="margin:6px 0 2px">Champion: <b>${champ}</b></p><p style="margin:0 0 2px">Constructors: <b>${cons}</b></p>${extra?`<p class="muted" style="margin:0;font-size:14px">${extra}</p>`:''}<div style="margin-top:8px">${body}</div></details>`;
- let h='<p class="note">Every season of the league, newest first. Seasons from this save come first, then the official record'+(CS&&CS.hy?(CS.hy>2007?' from 2007 to '+(CS.hy-1)+', before this save rewrote history':' (none: this save starts in 2007)'):' from 2007 to 2015')+'. Tap a season for the full standings.</p>';
+ const tbl=(rows,f)=>rows.map((r,i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${f(r)}</span><span class="v">${r[1]}</span></div>`).join('');
+ let h=`<p class="note">Every Formula Racing League season, newest first: seasons from this save, then the ${lhOffNote()}. Tap a season for the full standings.</p>`;
  const cur=CS.res&&CS.res.FRL&&CS.res.FRL.some(Boolean)&&!(CS.past||[]).some(r=>r.y===CS.season);
- if(cur){const sd=standings('FRL');h+=card(CS.season,'in progress',`leading: ${pl((sd.d[0][0]))} (${sd.d[0][1]} pts)`,`leading: ${esc(tnm(sd.t[0][0]))}`,'',`<h4>Drivers</h4>${tbl(sd.d,r=>`${pl((r[0]))}`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(sd.t,r=>sw(r[0])+esc(tnm(r[0])))}`)}
- for(const r of (CS.past||[]).slice().reverse()){const F=r.FRL;if(!F)continue;
-  const jr=['F2','FDL'].filter(k=>r[k]&&r[k].d[0]).map(k=>`${SER[k].n} champion: ${pl((r[k].d[0][0]))}`).join(' · ');
-  const wins=Object.entries(r.tw||{}).sort((a,b)=>b[1].w-a[1].w)[0];
-  h+=card(r.y,'your save',`${pl((F.d[0][0]))} · ${esc(tnm(F.d[0][2]))} · ${F.d[0][1]} pts`,`${sw(F.t[0][0])}${esc(tnm(F.t[0][0]))} · ${F.t[0][1]} pts`,[jr,r.roy?`Rookie of the Year: ${pl((r.roy[0]))} (${ord(r.roy[3])}, ${r.roy[1]} pts)`:'',wins&&wins[1].w?`Most wins by a team: ${esc(tnm(wins[0]))} (${wins[1].w})`:''].filter(Boolean).join('<br>'),
-   `<h4>Drivers</h4>${tbl(F.d,x=>`${pl((x[0]))}<small>${esc(tnm(x[2]||''))}</small>`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(F.t,x=>sw(x[0])+esc(tnm(x[0])))}`)}
- for(const y of Object.keys(H).map(Number).sort((a,b)=>b-a)){const Y=H[y],D=Y.d,T=Y.t;
+ if(cur){const sd=standings('FRL'),rc=lhRc(CS.res.FRL);h+=card(CS.season,'in progress',`leading: ${pl(sd.d[0][0])} (${sd.d[0][1]} pts)`,`leading: ${esc(lhTnm(sd.t[0][0]))}`,'',`<h4>Drivers</h4>${tbl(sd.d,r=>`${pl(r[0])}`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(sd.t,r=>lhTN(r[0]))}${lhRaces(rc)}`)}
+ for(const r of (CS.past||[]).slice().reverse()){const F=r.FRL;if(!F||!F.d.length)continue;
+  const jr=['F2','FDL'].filter(k=>r[k]&&r[k].d[0]).map(k=>`${SER[k].n} champion: ${pl(r[k].d[0][0])}`).join(' · ');
+  const wl=Object.entries(r.dw||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>`${esc(nmC(id))} ${n}`).join(', ');
+  h+=card(r.y,'this save',`${pl(F.d[0][0])} · ${esc(lhTnm(F.d[0][2]))} · ${F.d[0][1]} pts`,`${lhTN(F.t[0][0])} · ${F.t[0][1]} pts`,[jr,r.roy?`Rookie of the Year: ${pl(r.roy[0])} (${ord(r.roy[3])}, ${r.roy[1]} pts)`:'',wl?`Most wins: ${wl}`:''].filter(Boolean).join('<br>'),
+   `<h4>Drivers</h4>${tbl(F.d,x=>`${pl(x[0])}<small>${esc(lhTnm(x[2]||''))}${r.dw&&r.dw[x[0]]?` · ${r.dw[x[0]]} win${r.dw[x[0]]>1?'s':''}`:''}</small>`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(F.t,x=>lhTN(x[0])+(r.tw&&r.tw[x[0]]?`<small>${r.tw[x[0]].w} wins · ${r.tw[x[0]].p} podiums</small>`:''))}${lhRaces(r.rc&&r.rc.FRL)}`)}
+ for(const y of Object.keys(H).map(Number).sort((a,b)=>b-a)){const Y=H[y],D=Y.d,T=Y.t,W=Object.fromEntries(Y.w),Pd=Object.fromEntries(Y.p);
   const J=JH[y]?['F2','FDL'].filter(k=>JH[y][k]).map(k=>`${SER[k].n} champion: ${esc(String(JH[y][k]).split(';')[0].split('|')[0])}`).join(' · '):'';
-  h+=card(y,'official record',`${pl((D[0][0]))} · ${esc(tnm(D[0][1]))} · ${D[0][2]} pts`,`${sw(T[0][0])}${esc(tnm(T[0][0]))} · ${T[0][1]} pts`,J,
-   `${Y.story?`<p class="muted" style="font-size:14px;margin:0 0 8px">${esc(Y.story)}</p>`:''}<h4>Drivers</h4>${tbl(D.map(x=>[x[0],x[2],x[1]]),x=>`${pl((x[0]))}<small>${esc(tnm(x[2]))}</small>`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(T,x=>sw(x[0])+esc(tnm(x[0])))}`)}
+  const wl=Y.w.slice().sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>`${esc(nmC(id))} ${n}`).join(', ');
+  h+=card(y,'official record',`${pl(D[0][0])} · ${esc(lhTnm(D[0][1]))} · ${D[0][2]} pts`,`${lhTN(T[0][0])} · ${T[0][1]} pts`,[J,wl?`Most wins: ${wl}`:''].filter(Boolean).join('<br>'),
+   `${Y.story?`<p class="muted" style="font-size:14px;margin:0 0 8px">${esc(Y.story)}</p>`:''}<h4>Drivers</h4>${tbl(D.map(x=>[x[0],x[2],x[1]]),x=>`${pl(x[0])}<small>${esc(lhTnm(x[2]))}${W[x[0]]?` · ${W[x[0]]} win${W[x[0]]>1?'s':''}`:''}${Pd[x[0]]?` · ${Pd[x[0]]} podium${Pd[x[0]]>1?'s':''}`:''}</small>`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(T,x=>lhTN(x[0]))}`)}
  return h}
+function lhRc(res){return (res||[]).map((rr,i)=>{if(!rr)return null;const ok=rr.o.filter(x=>!x[2]);return ok[0]?[i,ok[0][0],ok[1]&&ok[1][0],ok[2]&&ok[2][0],rr.pole||null,rr.fl||null,ok[0][1]]:null})}
+function lhJr(){let h=`<p class="note">The development ladder, newest first: F2 and FDL seasons from this save, then the official results${CS&&CS.hy?(CS.hy>2011?` up to ${CS.hy-1}`:''):' from 2011 to 2015'}. Tap a season for the full standings.</p>`;
+ const box=(y,sr,tag,champ,body)=>`<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;list-style:none;display:flex;gap:12px;align-items:baseline;min-height:44px"><h3 style="margin:0">${y} ${SER[sr].n}</h3><span class="muted" style="font-size:13px">${tag}</span></summary><p style="margin:6px 0 8px">Champion: <b>${champ}</b></p>${body}</details>`;
+ const years=new Set();(CS.past||[]).forEach(r=>years.add(r.y));const cur=CS.res&&['F2','FDL'].some(s=>CS.res[s]&&CS.res[s].some(Boolean))&&!(CS.past||[]).some(r=>r.y===CS.season);
+ if(cur)for(const sr of ['F2','FDL']){if(!CS.res[sr]||!CS.res[sr].some(Boolean))continue;const sd=standings(sr);if(!sd.d.length)continue;
+  h+=box(CS.season,sr,'in progress',`leading: ${pl(sd.d[0][0])} (${sd.d[0][1]} pts)`,`<h4>Drivers</h4>${lhTbl(sd.d,r=>`${pl(r[0])}<small>${esc(lhTnm(CS.drv[r[0]]&&CS.drv[r[0]].team))}</small>`,null,30)}<h4 style="margin-top:10px">Teams</h4>${lhTbl(sd.t,r=>lhTN(r[0]),null,10)}${lhRaces(lhRc(CS.res[sr]))}`)}
+ for(const r of (CS.past||[]).slice().reverse())for(const sr of ['F2','FDL']){const R=r[sr];if(!R||!R.d.length)continue;
+  h+=box(r.y,sr,'this save',`${pl(R.d[0][0])} · ${esc(lhTnm(R.d[0][2]))} · ${R.d[0][1]} pts`,`<h4>Drivers</h4>${lhTbl(R.d,x=>`${pl(x[0])}<small>${esc(lhTnm(x[2]||''))}</small>`,null,30)}<h4 style="margin-top:10px">Teams</h4>${lhTbl(R.t||[],x=>lhTN(x[0]),null,10)}${lhRaces(r.rc&&r.rc[sr])}`)}
+ for(const y of Object.keys(JH).map(Number).sort((a,b)=>b-a))for(const sr of ['F2','FDL']){if(!JH[y][sr])continue;const rows=String(JH[y][sr]).split(';').map(x=>x.split('|')),lk=n=>{const id=jrIdOf(n);return id?pl(id,n):esc(n)};
+  h+=box(y,sr,'official record',`${lk(rows[0][0])} · ${esc(rows[0][2])} · ${rows[0][3]} pts`,`<h4>Drivers</h4>${rows.map(([n,a,t,p],i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${lk(n)}<small>${esc(t)} · age ${esc(a)}</small></span><span class="v">${esc(p)}</span></div>`).join('')}${typeof jhxCard==='function'?jhxCard(y,sr):''}`)}
+ return h}
+// all-time driver numbers: official totals plus every season in this save
+function lhDrvMaps(){const M={t:new Map(),w:new Map(),p:new Map(),pts:new Map(),s:new Map(),pol:new Map()};
+ for(const [k,a] of [['t',AT.champ],['w',AT.wins],['p',AT.pods],['pts',AT.pts],['s',AT.seas]])for(const [id,v] of a||[])lhAdd(M[k],id,v);
+ for(const d of Object.values(CS.drv)){const st=d.st||{};for(const k of ['t','w','p','pts','s','pol'])if(st[k])lhAdd(M[k],d.id,st[k])}return M}
+function lhJrTitles(){const T={F2:new Map(),FDL:new Map()},key=n=>jrIdOf(n)||'n:'+n;
+ for(const y in JH)for(const sr of ['F2','FDL'])if(JH[y][sr])lhAdd(T[sr],key(String(JH[y][sr]).split(';')[0].split('|')[0]));
+ for(const r of CS.past||[])for(const sr of ['F2','FDL'])if(r[sr]&&r[sr].d[0])lhAdd(T[sr],r[sr].d[0][0]);return T}
+const lhK=k=>k.startsWith('n:')?esc(k.slice(2)):pl(k);
+function lhDrv(){const M=lhDrvMaps(),J=lhJrTitles(),me0=CS.mode!=='mgr'&&CS.mode!=='own'?CS.pid:null,f=r=>pl(r[0])+(r[0]===me0?' <small>(you)</small>':'')+(CS.drv[r[0]]&&CS.drv[r[0]].ser==='RET'||(!CS.drv[r[0]]&&P[r[0]])?'<small>Retired</small>':'');
+ const rate=[...M.w.entries()].map(([id,w])=>[id,w,M.s.get(id)||0]).filter(x=>x[2]>=3).map(x=>[x[0],+(x[1]/(x[2]*10)*100).toFixed(1)]).sort((a,b)=>b[1]-a[1]);
+ const jw=new Map();for(const d of Object.values(CS.drv))if(d.jst&&d.jst.w)lhAdd(jw,d.id,d.jst.w);
+ return `<p class="note">Career totals in the Formula Racing League: the ${lhOffNote()}, plus every season played in this save. Tap a name for the driver’s profile.</p><div class="grid2">
+ ${lhCard('Championships',lhSort(M.t),f,null,15)}${lhCard('Race wins',lhSort(M.w),f,null,15)}${lhCard('Podiums',lhSort(M.p),f,null,15)}${lhCard('Career points',lhSort(M.pts),f,null,15)}
+ ${lhCard('Seasons in the FRL',lhSort(M.s),f,null,15)}${lhCard('Win rate',rate,f,r=>r[1]+'%',10,'Wins per race, at least 3 seasons')}${M.pol.size?lhCard('Pole positions',lhSort(M.pol),f,null,10,'Seasons in this save only'):''}
+ ${lhCard('F2 titles',lhSort(J.F2),r=>lhK(r[0]),null,15)}${lhCard('FDL titles',lhSort(J.FDL),r=>lhK(r[0]),null,15)}${jw.size?lhCard('Junior race wins',lhSort(jw),f,null,10,'F2 and FDL, seasons in this save only'):''}</div>`}
+// team numbers
+function lhTeamData(){const T={},g=c=>T[c]=T[c]||{c,ct:[],dt:[],w:0,p:0,pts:0,s:new Set(),best:99,f2:[],fdl:[]};
+ for(const y in H){const h=H[y],team={};h.d.forEach(([id,t])=>{team[id]=t;g(t).s.add(+y)});h.t.forEach(([t,p],i)=>{const o=g(t);o.pts+=p;o.s.add(+y);o.best=Math.min(o.best,i+1)});g(h.t[0][0]).ct.push(+y);g(h.d[0][1]).dt.push([+y,h.d[0][0]]);
+  h.w.forEach(([id,n])=>{if(team[id])g(team[id]).w+=n});h.p.forEach(([id,n])=>{if(team[id])g(team[id]).p+=n})}
+ for(const r of CS.past||[]){const F=r.FRL;if(!F||!F.t.length)continue;F.t.forEach(([t,p],i)=>{const o=g(t);o.pts+=p;o.s.add(r.y);o.best=Math.min(o.best,i+1)});g(F.t[0][0]).ct.push(r.y);if(F.d[0])g(F.d[0][2]).dt.push([r.y,F.d[0][0]]);
+  for(const [t,o] of Object.entries(r.tw||{})){g(t).w+=o.w||0;g(t).p+=o.p||0}
+  for(const sr of ['F2','FDL'])if(r[sr]&&r[sr].t&&r[sr].t[0])g(r[sr].t[0][0])[sr==='F2'?'f2':'fdl'].push(r.y)}
+ for(const y in JHX)for(const sr of ['F2','FDL']){const X=JHX[y][sr];if(!X)continue;const t=JTK[X.t.split(';')[0].split('|')[0]];if(t)g(t)[sr==='F2'?'f2':'fdl'].push(+y)}
+ return T}
+function lhTeam(){const T=Object.values(lhTeamData()),nm2=o=>lhTN(o.c),frl=T.filter(o=>o.s.size),rk=(k,f)=>frl.map(o=>[o,f?f(o):o[k]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ const yrs=a=>a.length?a.slice().sort((x,y)=>x-y).join(', '):'—';
+ let h=`<p class="note">Team totals in the Formula Racing League: the ${lhOffNote()}, plus every season in this save. Teams that changed name are listed under each name they raced as.</p><div class="grid2">
+ ${lhCard('Constructors’ titles',rk(0,o=>o.ct.length),r=>nm2(r[0]),null,12)}${lhCard('Drivers’ titles',rk(0,o=>o.dt.length),r=>nm2(r[0]),null,12,'Won by a driver of the team')}
+ ${lhCard('Race wins',rk('w'),r=>nm2(r[0]),null,12)}${lhCard('Podiums',rk('p'),r=>nm2(r[0]),null,12)}${lhCard('Constructors’ points',rk('pts'),r=>nm2(r[0]),null,12)}${lhCard('Seasons',rk(0,o=>o.s.size),r=>nm2(r[0]),null,12)}</div>
+ <h3 style="margin:16px 0 8px">Team by team</h3>`;
+ for(const o of frl.sort((a,b)=>b.ct.length-a.ct.length||b.w-a.w))h+=`<details class="card" style="margin-bottom:8px"><summary style="cursor:pointer;list-style:none;min-height:40px;display:flex;align-items:center;gap:8px">${nm2(o)}<span class="muted" style="font-size:13px;margin-left:auto">${o.ct.length} title${o.ct.length===1?'':'s'} · ${o.w} wins</span></summary>
+  <p style="margin:6px 0 2px">Seasons: <b>${o.s.size}</b> (${Math.min(...o.s)}–${Math.max(...o.s)}) · best championship finish: <b>${o.best<99?ord(o.best):'—'}</b></p>
+  <p style="margin:0 0 2px">Constructors’ titles: <b>${yrs(o.ct)}</b></p><p style="margin:0 0 2px">Drivers’ titles: <b>${o.dt.length?o.dt.sort((a,b)=>a[0]-b[0]).map(([y,id])=>`${y} ${esc(nmC(id))}`).join(', '):'—'}</b></p>
+  <p style="margin:0">${o.w} race wins · ${o.p} podiums · ${o.pts} points</p></details>`;
+ const jr=T.filter(o=>o.f2.length||o.fdl.length);if(jr.length)h+=`<h3 style="margin:16px 0 8px">Junior team titles</h3><div class="grid2">${lhCard('F2 team titles',jr.filter(o=>o.f2.length).map(o=>[o,o.f2.length]).sort((a,b)=>b[1]-a[1]),r=>nm2(r[0])+`<small>${yrs(r[0].f2)}</small>`)}${lhCard('FDL team titles',jr.filter(o=>o.fdl.length).map(o=>[o,o.fdl.length]).sort((a,b)=>b[1]-a[1]),r=>nm2(r[0])+`<small>${yrs(r[0].fdl)}</small>`)}</div><p class="muted" style="font-size:13px">Official junior team standings were only supplied for 2015.</p>`;
+ return h}
+function lhRec(){const S=seasonsAll(),f=id=>pl(id);
+ const dom=S.filter(x=>x.ru).sort((a,b)=>b.mg-a.mg),close=S.filter(x=>x.ru).sort((a,b)=>a.mg-b.mg),mw=S.slice().sort((a,b)=>b.wins-a.wins);
+ const ageOf=(id,y)=>CS.drv[id]&&!P[id]?CS.drv[id].age-(CS.season-y):ageAt(id,y);
+ const ch=S.map(x=>[x,ageOf(x.ch,x.y)]),yc=ch.slice().sort((a,b)=>a[1]-b[1]),oc=ch.slice().sort((a,b)=>b[1]-a[1]);
+ const sw=[];for(const y in H)for(const [id,n] of H[y].w)sw.push([id,n,+y]);for(const r of CS.past||[])for(const [id,n] of Object.entries(r.dw||{}))sw.push([id,n,r.y]);sw.sort((a,b)=>b[1]-a[1]);
+ const tw=S.filter(x=>x.tWins).sort((a,b)=>b.tWins-a.tWins),ts=S.slice().sort((a,b)=>b.tShare-a.tShare);
+ const row=(rows,fn,vn)=>rows.slice(0,8).map((r,i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${fn(r)}</span><span class="v">${vn(r)}</span></div>`).join('')||'<p class="muted">Nothing yet.</p>',C=(t,b,n)=>`<div class="card"><h3>${t}</h3>${n?`<p class="muted" style="margin:-4px 0 6px;font-size:13px">${n}</p>`:''}${b}</div>`;
+ return `<p class="note">The great seasons and the record books: the ${lhOffNote()}, plus every season played in this save.</p><div class="grid2">
+ ${C('Most dominant title wins',row(dom,x=>`${f(x.ch)}<small>${x.y} · over ${esc(nmC(x.ru))}</small>`,x=>'+'+x.mg))}
+ ${C('Closest title fights',row(close,x=>`${f(x.ch)}<small>${x.y} · beat ${esc(nmC(x.ru))}</small>`,x=>x.mg?'+'+x.mg:'tie'))}
+ ${C('Most wins in a season',row(sw,x=>`${f(x[0])}<small>${x[2]}</small>`,x=>x[1]))}
+ ${C('Most wins by a champion',row(mw,x=>`${f(x.ch)}<small>${x.y}</small>`,x=>x.wins))}
+ ${C('Youngest champions',row(yc,x=>`${f(x[0].ch)}<small>${x[0].y}</small>`,x=>x[1]))}
+ ${C('Oldest champions',row(oc,x=>`${f(x[0].ch)}<small>${x[0].y}</small>`,x=>x[1]))}
+ ${C('Youngest race winners',row(AT.yw||[],x=>f(x[0]),x=>x[1]),'Official record')}
+ ${C('Oldest race winners',row(AT.ow||[],x=>f(x[0]),x=>x[1]),'Official record')}
+ ${C('Most dominant constructors’ seasons',row(ts,x=>`${lhTN(x.team)}<small>${x.y}</small>`,x=>Math.round(x.tShare*100)+'%'),'Share of all constructors’ points')}
+ ${C('Most team wins in a season',row(tw,x=>`${lhTN(x.team)}<small>${x.y} · champions</small>`,x=>x.tWins),'Constructors’ champions only')}</div>`}
 function hofTab(){const tabs=`<div class="tabs">${['FRL','F2','FDL'].map(x=>`<button class="${x===HOFS?'on':''}" data-hof="${x}">${sName(x)}</button>`).join('')}</div>`;if(HOFS!=='FRL')return tabs+jhofCards(HOFS);const list=[{id:'AB',y:2013,n:'Abraham Beckham'},{id:'MA',y:2015,n:'Mateo Álvarez'}].filter(h=>!CS.hy||CS.hy>h.y||(h.id==='AB'&&CS.abRaced&&CS.season>2013)).concat(CS.hof||[]);
  return tabs+`<p class="note">Retired drivers are inducted one to three years after retiring; the greatest careers get in fastest.</p><div class="grid2">${list.map(h=>{const t=careerTot(h.id);return `<div class="card hof"><div class="plaque">${esc(h.n.split(' ').map(w=>w[0]).join('').slice(0,3))}</div><div><h3>${pl(h.id,h.n)}</h3><p class="muted" style="margin:2px 0">Class of ${h.y}${h.y<=2015?' · official record':' · this save'}</p><div class="big"><div><b>${t.t}</b><span>Titles</span></div><div><b>${t.w}</b><span>Wins</span></div><div><b>${t.p}</b><span>Podiums</span></div><div><b>${t.pts}</b><span>Points</span></div></div></div></div>`}).join('')}</div>`}
 function hubBody(){const p=me();
@@ -1834,7 +1912,7 @@ function hubBody(){const p=me();
  if(hubTab==='rec'){const add=(arr,k)=>{const m=new Map(arr.map(([c,v])=>[c,v]));for(const d of Object.values(CS.drv)){const v=d.st[k];if(v)m.set(d.id,(m.get(d.id)||0)+v)}return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10)};
   return `<p class="note">${CS.hy?(CS.hy>2007?`Official totals through ${CS.hy-1}`:'No official seasons before this save'):'Official totals through 2015'}, plus every season played in this save.</p><div class="grid2">${[['Championships',add(AT.champ,'t')],['Race wins',add(AT.wins,'w')],['Podiums',add(AT.pods,'p')],['Career points',add(AT.pts,'pts')]].map(([t,l])=>`<div class="card"><h3>${t}</h3>${rowsD(l,p.id)}</div>`).join('')}</div>`}
  return ''}
-$('#hubB').addEventListener('click',e=>{if(CS&&CS.mode==='own'){ownClick(e);return}if(CS&&CS.mode==='mgr'){mgrClick(e);return}const b=e.target.closest('button');if(!b||!CS)return;
+$('#hubB').addEventListener('click',e=>{const lb=e.target.closest('[data-lht]');if(lb&&CS){LHT=lb.dataset.lht;if(CS.mode==='own')renderOwn();else if(CS.mode==='mgr')renderMgr();else renderHub();const on=document.querySelector('[data-lht].on');if(on&&on.parentNode)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;return}if(CS&&CS.mode==='own'){ownClick(e);return}if(CS&&CS.mode==='mgr'){mgrClick(e);return}const b=e.target.closest('button');if(!b||!CS)return;
  if(b.id==='hubGo')openWk();else if(b.dataset.l)lifeAct(b.dataset.l);else if(b.dataset.pod)podAct(b.dataset.pod);else if(b.dataset.so)socAct(b.dataset.so);else if(b.dataset.ans){const[i,k]=b.dataset.ans.split(':');answer(+i,+k)}else if(b.dataset.pm)msgModal(b.dataset.pm);else if(b.dataset.ht){hubTab=b.dataset.ht;renderHub()}else if(b.dataset.hs){hubSer=b.dataset.hs;renderHub()}else if(b.dataset.hof){HOFS=b.dataset.hof;renderHub()}});
 
 // ---------- race weekend ----------
@@ -4198,6 +4276,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:39,d:'December 21, 2026',t:'League history: everything',items:['League history in every save now has five sections: Seasons, F2 & FDL, All-time drivers, Teams and Records. It covers the official history and every season played in that save.','Seasons show full standings, wins and podiums. F2 & FDL show every junior season, official and from your save.','All-time drivers covers titles, wins, podiums, points, seasons, win rate and junior titles. Teams shows team totals and every title by year. Records has the most dominant seasons, closest title fights, youngest and oldest champions and more.','From now on, every finished season also keeps its race-by-race winners, podiums and poles.']},
 {id:38,d:'December 21, 2026',t:'Official 2015 F2 and FDL results',items:['The 2015 F2 and FDL standings are now in History, with team standings, wins and podiums. Aiden Park is the 2015 F2 champion and Arjun Mehta the 2015 FDL champion.','Time machine careers that start in 2015 use the real 2015 junior line-ups.']},
 {id:37,d:'December 20, 2026',t:'The announcer follows the championship',items:['Before the race the announcer runs through the championship standings and what’s at stake: who can clinch the title today, who’s still in the fight, and how far back you are.','During the race you hear what the standings would be if it finished right then, including when the championship lead would change hands or someone would be crowned.','When a driver clinches the title, the announcer yells it as soon as they cross the line.']},
 {id:36,d:'December 20, 2026',t:'Title celebrations and tougher top seats',items:['After a championship is announced you now watch the celebration in 3D at the circuit: donuts, burnouts, figure-eights, a flag lap, fireworks, standing on the car, and team photos for the constructors. It changes every season.','The top teams rarely sign drivers straight from F2 now. They won’t drop an established driver for a junior, but if a seat opens and nobody better is available, they might take the chance.','In career mode, offers from the top teams are harder to get: you need to be clearly better than the driver you would replace.']},
