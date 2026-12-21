@@ -1570,14 +1570,16 @@ function genOffers(pexp,met){const p=me(),pv=val(p)+(met?2:0),L=[];
  if(pexp&&p.team&&att>=25){if(p.ser!=='FRL'){if(att>=40&&(met||pv>=55))L.push({ser:p.ser,team:p.team,yrs:1,ext:1})}
   else if(perfOK&&att>=40)L.push({ser:'FRL',team:p.team,yrs:1+rnd(3),ext:1});else if(att>=75&&pv>=CS.teams[p.team].car-18)L.push({ser:'FRL',team:p.team,yrs:1,ext:1,prove:1})}
  const pe=p.ser==='F2'?prosp(Object.assign({},p,{r:p.r.map((x,i)=>i?x:x+(met?2:0))}),'FRL'):pv;
- for(const t of teamsOf('FRL').slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)){if(t===p.team||p.ser==='FDL')continue;
-  const need=CS.teams[t].car-12+(p.ser==='FRL'?0:3)-CS.rep*.03,margin=pe-need;
+ teamsOf('FRL').slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).forEach((t,ri)=>{if(t===p.team||p.ser==='FDL')return;const top=ri<3,mid=ri<5,jr=p.ser!=='FRL';
+  const need=CS.teams[t].car-12+(jr?3:0)+(top?4:mid?2:0)-CS.rep*.03,margin=pe-need;
   const occ=teamDrivers(t).filter(d=>!d.player),open=occ.length<2,weak=occ.slice().sort((a,b)=>val(a)-val(b))[0];
-  if(!open&&!(weak&&pe>val(weak)+6&&Math.random()<.5))continue;
-  if(margin<0||Math.random()>Math.max(0,Math.min(.9,(.15+margin*.1)*repF*attF*formF)))continue;
-  L.push({ser:'FRL',team:t,yrs:1+rnd(3),rep:open?null:weak.id})}
+  // top teams don't drop an established driver for a junior; for an FRL driver they need a clear upgrade
+  if(!open&&(jr&&mid||!(weak&&pe>val(weak)+(top?10:6)&&Math.random()<(top?.25:.5))))return;
+  const tierF=jr?(top?.1:mid?.35:1):(top?.5:mid?.8:1);
+  if(margin<0||Math.random()>Math.max(0,Math.min(.9,(.15+margin*.1)*repF*attF*formF*tierF)))return;
+  L.push({ser:'FRL',team:t,yrs:1+rnd(3),rep:open?null:weak.id})});
  const pf=p.ser==='FDL'?prosp(p,'F2'):0;if(p.ser==='FDL')for(const t of teamsOf('F2')){const occ=teamDrivers(t),weak=occ.slice().sort((a,b)=>val(a)-val(b))[0],sis=SIS[p.team]===t;if((occ.length<2||pf>val(weak)+2)&&(sis?pf>=58:pf>=62))L.push({ser:'F2',team:t,yrs:1,rep:occ.length<2?null:weak.id,sis:sis?1:0})}
- if((p.ser==='FRL'||p.ser==='F2')&&p.team!=='SDR'&&CS.teams.SDR){if(wjOf()<=-40){for(let i=L.length-1;i>=0;i--)if(L[i].team==='SDR')L.splice(i,1)}else if(wjOf()>=25&&pv>=CS.teams.SDR.car-13&&(met||CS.rep>=35)){const has=L.find(o=>o.team==='SDR');if(has)has.wj=1;else{const occ=teamDrivers('SDR').filter(d=>!d.player).sort((a,b)=>val(a)-val(b));L.push({ser:'FRL',team:'SDR',yrs:1+rnd(3),rep:occ.length>=2?occ[0].id:null,wj:1})}}}
+ if((p.ser==='FRL'||p.ser==='F2')&&p.team!=='SDR'&&CS.teams.SDR){if(wjOf()<=-40){for(let i=L.length-1;i>=0;i--)if(L[i].team==='SDR')L.splice(i,1)}else if(wjOf()>=25&&pv>=CS.teams.SDR.car-13&&(met||CS.rep>=35)){const has=L.find(o=>o.team==='SDR');if(has)has.wj=1;else{const occ=teamDrivers('SDR').filter(d=>!d.player).sort((a,b)=>val(a)-val(b));if(p.ser==='FRL'||occ.length<2)L.push({ser:'FRL',team:'SDR',yrs:1+rnd(3),rep:occ.length>=2?occ[0].id:null,wj:1})}}}
  if(p.ser==='FDL')L.sort((a,b)=>(b.sis||0)-(a.sis||0));
  if(!L.length&&!CS.noJr){const good=CS.rep>=30&&CS.morale>=25;
   if((p.ser==='FRL'||p.ser==='FA')&&good&&p.age<27&&pv>=60){const f=teamsOf('F2')[rnd(teamsOf('F2').length)],o2=teamDrivers(f).sort((a,b)=>val(a)-val(b));L.push({ser:'F2',team:f,yrs:1,rep:o2.length>=2?o2[0].id:null,drop:1})}
@@ -1591,13 +1593,14 @@ function fillSeats(M){
  const q=qual;
  for(const [ser,fs,lim] of [['FRL',['FRL','F2'],4],['F2',['F2'],3]]){let n=0;
   for(const fa of all().filter(d=>d.ser==='FA'&&fs.includes(d.fs)&&!d.player&&!d.exMine&&d.age<38&&(ser!=='F2'||d.age<=24)).sort((a,b)=>q(b)-q(a))){if(n>=lim)break;
-   for(const t of teamsOf(ser).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)){if(CS.mode==='mgr'&&t===CS.my)continue;const ds=teamDrivers(t);if(ds.length<2||ds.some(d=>d.player))continue;
+   for(const[ri,t]of teamsOf(ser).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).entries()){if(CS.mode==='mgr'&&t===CS.my)continue;if(ser==='FRL'&&fa.fs==='F2'&&ri<5)continue;const ds=teamDrivers(t);if(ds.length<2||ds.some(d=>d.player))continue;
     const w=ds.filter(d=>!d.player).sort((a,b)=>q(a)-q(b))[0];if(!w)continue;const gain=q(fa)-q(w),young=w.age<=23&&fa.age>=w.age+5;
     if(gain>=(young?7:4)){const pay=Math.round((w.sal||0)*((w.con||0)+1)*.5*10)/10;if(CS.teams[t].cash!=null)CS.teams[t].cash-=pay;
      release(w,M,`${tn(t)} pay off ${w.n}’s contract${pay?` (${money(pay)})`:''} to make room`);fa.ser=ser;fa.team=t;fa.con=ser==='FRL'?1+rnd(2):0;fa.fa=0;fa.sal=Math.round(salary(ser,fa.r[0])*10)/10;
      M.push(`${fa.n} signs for ${tn(t)}, replacing ${w.n}`);n++;break}}}}
  const fill=(ser,pool,con,txt)=>{for(const t of teamsOf(ser).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car)){if(CS.mode==='mgr'&&t===CS.my)continue;let g=0;
-  while(teamDrivers(t).length<2&&g++<4){const sc=d=>(ser==='FDL'?val(d):prosp(d,ser))+(d.famNew?50:0),P_=pool().filter(d=>!d.player&&!d.exMine&&!(CS.mode==='mgr'&&d.team===CS.my)).sort((a,b)=>sc(b)-sc(a));let d=P_[0],from;
+  const ri=teamsOf(ser).slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).indexOf(t),jrPen=ser==='FRL'?(ri<3?9:ri<5?4:0):0;
+  while(teamDrivers(t).length<2&&g++<4){const sc=d=>(ser==='FDL'?val(d):prosp(d,ser)-((d.ser==='F2'||(d.ser==='FA'&&d.fs==='F2'))?jrPen:0))+(d.famNew?50:0),P_=pool().filter(d=>!d.player&&!d.exMine&&!(CS.mode==='mgr'&&d.team===CS.my)).sort((a,b)=>sc(b)-sc(a));let d=P_[0],from;
    if(d)from=d.ser==='FA'?d.fs:d.ser;else{d=ser==='FDL'?genRookie('FDL',t):ser==='F2'?genRookie('F2',t,17+rnd(3),58+rnd(6)):genRookie('FRL',t,20+rnd(4),68+rnd(5));from='new'}delete d.famNew;
    d.ser=ser;d.team=t;d.con=con(d,from);d.fa=0;d.sal=Math.round(salary(ser,d.r[0])*10)/10;M.push(txt(d,t,from))}}};
 
@@ -1658,7 +1661,7 @@ function seasonEnd(){const p=me();
  const rev=R.ctx;rev.after=ovr(p);rev.age=p.age;let pexp=true;if(p.ser==='FRL'&&p.con>0){p.con--;pexp=false}
  CS.off={stage:'offers',rev,moves:R.moves,offers:genOffers(pexp,rev.met),pexp,cars:[]};csave()}
 function sitOut(){const p=me(),O=CS.off;if(p.team)O.moves.push(`${p.n} leaves ${tn(p.team)} without a new contract`);p.ser='FA';p.fs=p.fs||'FRL';p.team=null;p.con=0;CS.sat=(CS.sat||0)+1;fillSeats(O.moves);O.moves.forEach(m=>addNews(m,'market'));
- simSeason();p.r=p.r.map((x,i)=>i?x:Math.max(40,x-1-rnd(2)));CS.rep=clamp(CS.rep-4);CS.morale=60;
+ simSeason();CS.clq=[];p.r=p.r.map((x,i)=>i?x:Math.max(40,x-1-rnd(2)));CS.rep=clamp(CS.rep-4);CS.morale=60;
  const moves=[`${p.n} spent the ${CS.season} season on the sidelines`];CS.off={stage:'offers',rev:{met:false,pos:0,obj:0,ser:'FA',before:ovr(p),after:ovr(p),age:p.age,sat:1},moves,offers:genOffers(true,false),pexp:true,cars:[]};csave();renderOff()}
 function accept(i){const O=CS.off,o=O.offers[i],p=me();
  if(o.kind!=='stay'){
@@ -2005,16 +2008,110 @@ function celebrate(cb){const q=CS.clq||[];if(!q.length){cb();return}const c=q.sh
   line=mine?`You are the ${c.y} ${sName(c.s)} champion! What a season!`:`${d.n} is the ${c.y} ${sName(c.s)} champion!${c.left?` Clinched with ${c.left} race${c.left>1?'s':''} still to go.`:''}`;
   html=`${conf}<div style="text-align:center">${TROPHY}<p style="margin:4px 0 0;color:var(--warn);font:800 13px Saira,sans-serif;letter-spacing:.08em">${c.y} ${esc(sName(c.s)).toUpperCase()} DRIVERS’ CHAMPION</p><div style="width:96px;height:96px;margin:10px auto;border-radius:10px;overflow:hidden">${faceAv(d.av,d.team,d.n)}</div><h3 style="font-size:26px">${esc(d.n)}${mine?' (you!)':''}</h3><p class="muted" style="margin:2px 0 10px">${esc(tn(d.team))}${myTeam?' · your driver':''}</p>
    <div class="big" style="justify-content:center"><div><b>${pts}</b><span>Points</span></div><div><b>${w}</b><span>Wins</span></div><div><b>${pod}</b><span>Podiums</span></div><div><b>+${c.lead}</b><span>Margin</span></div></div>
-   <p style="margin:10px 0 0">${c.left?`Clinched at ${esc(ci)} with ${c.left} race${c.left>1?'s':''} to spare.`:`Sealed at ${esc(ci)}, the final round.`} The team swarms the car in parc fermé, the trophy is lifted and the champagne flies.</p></div>`}
+   <p style="margin:10px 0 0">${c.left?`Clinched at ${esc(ci)} with ${c.left} race${c.left>1?'s':''} to spare.`:`Sealed at ${esc(ci)}, the final round.`} ${esc(celText(c))}</p></div>`}
  else{const T=c.t,res=(CS.res[c.s]||[]).filter(Boolean),w=res.filter(rr=>rr.o[0]&&rr.o[0][1]===T&&!rr.o[0][2]).length,mine=CS.mode==='mgr'&&T===CS.my||(CS.mode!=='mgr'&&!!me()&&me().team===T);
   line=`${tn(T)} are the ${c.y} ${sName(c.s)} constructors’ champions!`;
   html=`${conf}<div style="text-align:center">${TROPHY}<p style="margin:4px 0 0;color:var(--warn);font:800 13px Saira,sans-serif;letter-spacing:.08em">${c.y} ${esc(sName(c.s)).toUpperCase()} CONSTRUCTORS’ CHAMPIONS</p><div style="height:14px;width:160px;margin:12px auto;border-radius:7px;background:linear-gradient(90deg,${(TEAMS[T]||{}).c1||'#888'},${(TEAMS[T]||{}).c1||'#888'} 60%,${(TEAMS[T]||{}).c2||'#111'})"></div><h3 style="font-size:26px">${esc(tn(T))}${mine?' (your team!)':''}</h3><p class="muted" style="margin:2px 0 10px">${teamDrivers(T).map(d=>pl(d.id,d.n)).join(' · ')}</p>
    <div class="big" style="justify-content:center"><div><b>${sd.t[0][1]}</b><span>Points</span></div><div><b>${w}</b><span>Wins</span></div><div><b>+${c.lead}</b><span>Margin</span></div></div>
-   <p style="margin:10px 0 0">${c.left?`Clinched at ${esc(ci)} with ${c.left} race${c.left>1?'s':''} to spare.`:`Sealed at ${esc(ci)}, the final round.`} The whole team gathers under the podium for the team photo with the trophy.</p></div>`;
+   <p style="margin:10px 0 0">${c.left?`Clinched at ${esc(ci)} with ${c.left} race${c.left>1?'s':''} to spare.`:`Sealed at ${esc(ci)}, the final round.`} ${esc(celText(c))}</p></div>`;
   if(CS.mode==='mgr'&&T===CS.my&&c.s==='FRL'){CS.board=clamp(CS.board+10);CS.tmor=clamp(CS.tmor+10)}}
  $('#ivB').onclick=null;$('#ivB').innerHTML=html+`<button class="btn" id="ivOk" style="margin-top:12px">Continue</button>`;$('#iv').classList.add('on');
  try{if(ANN.t&&!ANN.off&&S.ann==='voice')ANN.t.speak(line,{voice:'buttery',rate:1.15}).catch(()=>{})}catch(e){}
- $('#ivOk').onclick=()=>{$('#iv').classList.remove('on');celebrate(cb)}}
+ if(HAS3D&&R3)$('#ivOk').textContent='Watch the celebration';
+ $('#ivOk').onclick=()=>{if(HAS3D&&R3)celShow(c,()=>celebrate(cb));else{$('#iv').classList.remove('on');celebrate(cb)}}}
+// ---------- championship celebrations (3D, after the title announcement) ----------
+const celW=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI};
+const CELD=['donuts','burnout','fig8','flag','fireworks','stand'],CELT=['tandem','tfire','photo'];
+function celPick(c){if(c.sty)return c.sty;const L=c.k==='d'?CELD:CELT,H=(CS.celH=CS.celH||{})[c.k]||[],ok=L.filter(x=>!H.includes(x));c.sty=ok[rnd(ok.length)]||L[0];CS.celH[c.k]=H.concat(c.sty).slice(-(c.k==='d'?3:1));return c.sty}
+function celText(c){const s=celPick(c);if(c.k==='d'){const d=CS.drv[c.id],f=d.n.split(' ')[0],mine=CS.mode!=='mgr'&&c.id===CS.pid,who=mine?'You':f;
+ return {donuts:`${who} ${mine?'pull':'pulls'} onto the main straight and ${mine?'light':'lights'} up the rear tyres: donuts in front of the grandstand, smoke everywhere.`,
+  burnout:`${who} ${mine?'do':'does'} a huge burnout on the start line, then ${mine?'launch':'launches'} down the straight through the smoke.`,
+  fig8:`${who} ${mine?'throw':'throws'} the car into figure-eights across the start/finish straight while the crowd roars.`,
+  flag:`${who} ${mine?'take':'takes'} a slow lap with a giant ${tn(d.team)} flag flying from the car, waving to every grandstand.`,
+  fireworks:`Fireworks go up over the circuit as ${mine?'you park':f+' parks'} on the grid and the crew piles in.`,
+  stand:`${who} ${mine?'climb':'climbs'} out and ${mine?'stand':'stands'} on the car, arms in the air, as the crew sprints across the pit lane.`}[s]}
+ const n=tn(c.t);return {tandem:`Both ${n} cars do synchronised donuts on the main straight.`,tfire:`Both ${n} cars park on the grid under fireworks while the whole crew jumps around them.`,photo:`The team lines up behind both cars for the championship photo, then the party starts.`}[s]}
+let CEL=null;
+function celTex(){if(CEL&&CEL.stx)return CEL.stx;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,31);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.5,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+function celFig(c1,c2,skin){const g=new THREE.Group(),L=c=>new THREE.MeshLambertMaterial({color:c}),bx=(w,h,d,m,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(p||g).add(o);return o};
+ bx(.34,.82,.22,L(c2),0,.41,0);bx(.48,.62,.28,L(c1),0,1.12,0);const h=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),L(skin));h.position.y=1.58;g.add(h);
+ g.arms=[1,-1].map(sd=>{const a=new THREE.Group();a.position.set(sd*.3,1.38,0);bx(.12,.56,.12,L(c1),0,-.27,0,a);g.add(a);a.sd=sd;return a});return g}
+function celArms(f,up,t){for(const a of f.arms)a.rotation.z=a.sd*(up?2.55+Math.sin(t*9+a.sd)*.35:.12)}
+function celFlag(c1,c2,name){const cv=document.createElement('canvas');cv.width=256;cv.height=160;const g=cv.getContext('2d');g.fillStyle=c1;g.fillRect(0,0,256,160);g.fillStyle=c2;g.fillRect(0,112,256,48);g.fillStyle=c2;g.font='bold 34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(name.slice(0,14),128,58);
+ const geo=new THREE.PlaneGeometry(2.4,1.5,12,1),m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(cv),side:THREE.DoubleSide})),grp=new THREE.Group(),pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.6,6),new THREE.MeshLambertMaterial({color:'#ddd'}));
+ pole.position.y=1.3;grp.add(pole);m.position.set(0,1.85,-1.2);m.rotation.y=Math.PI/2;grp.add(m);grp.flag=m;grp.base=Float32Array.from(geo.attributes.position.array);return grp}
+function celStart(cv,c){if(!HAS3D||!R3)return false;celStop();const ci=c.r,T=trkOf(ci),pf=TFANS;let sc;try{sc=buildRaceScene(T,ci,0)}catch(e){TFANS=pf;return false}const fans=TFANS;TFANS=pf;
+ const sty=celPick(c),i0=Math.min(T.N-1,8),O=[T.x[i0],T.z[i0]],tx=T.tx[i0],tz=T.tz[i0],nx=T.nx[i0],nz=T.nz[i0],W=(u,v)=>[O[0]+u*tx+v*nx,O[1]+u*tz+v*nz];
+ let drs;if(c.k==='d'){const d=CS.drv[c.id];drs=[d]}else drs=teamDrivers(c.t).slice(0,2);if(!drs.length)return false;while(drs.length<(c.k==='d'?1:2))drs.push(drs[0]);
+ const team=drs[0].team||c.t,TC=TEAMS[team]||{c1:'#888',c2:'#222',n:''},cars=pbCars(sc,drs.map(d=>({team,label:d.pnum?String(d.pnum):(d.tag||d.n.slice(0,3).toUpperCase()),code:d.id,helm:d.av&&d.av.hc1,helm2:d.av&&d.av.hc2})));
+ const smoke=[],stx=celTex();for(let i=0;i<90;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:stx,color:'#d9d9d9',transparent:true,opacity:0,depthWrite:false}));s.visible=false;s.life=0;sc.add(s);smoke.push(s)}
+ const fw=[];for(let i=0;i<6;i++){const n=80,geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const p=new THREE.Points(geo,new THREE.PointsMaterial({color:'#fff',size:.9,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));p.visible=false;p.vel=new Float32Array(n*3);p.age=9;sc.add(p);fw.push(p)}
+ const crewN={fireworks:8,stand:10,tfire:12,photo:12}[sty]||0,crew=[];for(let i=0;i<crewN;i++){const f=celFig(TC.c1,TC.c2,['#f1c9a5','#c98e62','#8d5a3b','#e8b896'][i%4]);sc.add(f);crew.push(f)}
+ let drv=null;if(sty==='stand'){const d=drs[0];drv=celFig(TC.c1,TC.c2,'#f1c9a5');const hm=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),new THREE.MeshLambertMaterial({color:(d.av&&d.av.hc1)||TC.c2}));hm.position.y=1.6;drv.add(hm);drv.visible=false;sc.add(drv)}
+ let flag=null;if(sty==='flag'){flag=celFlag(TC.c1,TC.c2,shortName(TC.n||'')||tn(team));cars[0].add(flag)}
+ const cam=new THREE.PerspectiveCamera(50,1,.1,3000);
+ CEL={cv,c,sty,T,sc,fans,cars,smoke,fw,crew,drv,flag,cam,W,i0,tx,tz,nx,nz,t:0,last:performance.now(),hd:cars.map(()=>Math.atan2(tx,tz)),fwT:0,smT:0,raf:0,stx};
+ const loop=()=>{if(!CEL)return;CEL.raf=requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.05,(now-CEL.last)/1000);CEL.last=now;try{celTick(dt)}catch(e){console.warn(e);celStop()}};CEL.raf=requestAnimationFrame(loop);return true}
+function celStop(){if(!CEL)return;cancelAnimationFrame(CEL.raf);try{pbDispose(CEL.sc);if(CEL.stx)CEL.stx.dispose()}catch(e){}CEL=null}
+// local path (u along the straight, v across it) for each car at time t
+function celPath(sty,k,t){const R=4.5,w=2.4;
+ if(sty==='donuts'){if(t<3)return {u:-32.4+10.8*t,v:-R,sl:0,sp:10.8};const th=w*(t-3);return {u:R*Math.sin(th),v:-R*Math.cos(th),sl:t>3.3?1:0,sp:11}}
+ if(sty==='tandem'){const th=w*t+(k?Math.PI:0),cu=k?7:-7;return {u:cu+R*Math.sin(th)*(k?-1:1),v:-R*Math.cos(th),sl:1,sp:11}}
+ if(sty==='burnout'){if(t<5.5)return {u:0,v:0,h:0,sl:2,sp:40};const a=t-5.5;return {u:Math.min(260,8*a*a),v:0,h:0,sl:a<1.4?2:0,sp:16*a+20}}
+ if(sty==='fig8'){const th=.85*t,A=10;return {u:A*Math.sin(th),v:A*Math.sin(th)*Math.cos(th),sl:1,sp:9}}
+ if(sty==='stand'){const s=Math.min(1,t/2.5);return {u:-25*(1-s)*(1-s),v:0,h:0,sl:0,sp:20*(1-s)}}
+ if(sty==='fireworks'){const s=Math.min(1,t/2);return {u:-18*(1-s)*(1-s),v:0,h:0,sl:0,sp:18*(1-s)}}
+ if(sty==='tfire')return {u:0,v:k?1.7:-1.7,h:0,sl:0,sp:0};
+ if(sty==='photo')return {u:0,v:k?1.75:-1.75,h:k?-.18:.18,sl:0,sp:0};
+ return {u:0,v:0,h:0,sl:0,sp:0}}
+const CELDUR={donuts:12,tandem:10,burnout:11,fig8:14.8,flag:14,fireworks:12,stand:12,tfire:11,photo:11};
+function celTick(dt){const C=CEL,{sty,T,W,cam}=C;C.t+=dt;if(C.t>CELDUR[sty]){C.t=0;C.hd=C.cars.map(()=>Math.atan2(C.tx,C.tz))}const t=C.t,base=Math.atan2(C.tx,C.tz),pos=[];
+ C.cars.forEach((m,k)=>{let x,z,h,sl=0,sp=0;
+  if(sty==='flag'){const f=((C.i0-25+t*4.6)%T.N+T.N)%T.N,a=Math.floor(f),b=(a+1)%T.N,fr=f-a;x=T.x[a]+(T.x[b]-T.x[a])*fr;z=T.z[a]+(T.z[b]-T.z[a])*fr;h=T.ang[a]+celW(T.ang[b]-T.ang[a])*fr;sp=14}
+  else{const P=celPath(sty,k,t),[px,pz]=W(P.u,P.v);x=px;z=pz;sl=P.sl;sp=P.sp;
+   if(P.h!=null)h=base+P.h+(sl===2&&t<5.5?Math.sin(t*41)*.03:0);
+   else{const e=.04,A=celPath(sty,k,Math.max(0,t-e)),B=celPath(sty,k,t+e),[ax,az]=W(A.u,A.v),[bx,bz]=W(B.u,B.v),vx=(bx-ax)/(2*e),vz=(bz-az)/(2*e),gx=(bx-2*x+ax)/(e*e),gz=(bz-2*z+az)/(e*e),vl=Math.hypot(vx,vz);
+    if(vl<.5)h=C.hd[k];else{const ux=vx/vl,uz=vz/vl,dot=gx*ux+gz*uz,px2=gx-dot*ux,pz2=gz-dot*uz,pl=Math.hypot(px2,pz2),dr=sl?1.05:0;let fx=ux,fz=uz;if(pl>.01){fx=ux*Math.cos(dr)+px2/pl*Math.sin(dr);fz=uz*Math.cos(dr)+pz2/pl*Math.sin(dr)}const th=Math.atan2(fx,fz);h=C.hd[k]+celW(th-C.hd[k])*Math.min(1,dt*10)}}}
+  C.hd[k]=h;m.position.set(x,sl===2&&t<5.5?.02+Math.abs(Math.sin(t*37))*.02:0,z);m.rotation.y=h;
+  for(const w of m.wheels||[]){w.children[0].rotation.x+=(w.front?sp:sp+(sl?30:0))*dt/.36}
+  pos.push([x,z,h,sl,sp]);
+  if(sl){C.smT+=dt*(sl===2?70:38);while(C.smT>=1){C.smT--;const s=C.smoke.find(q=>q.life<=0)||C.smoke[rnd(C.smoke.length)],sd=Math.random()<.5?1:-1,fx=Math.sin(h),fz=Math.cos(h);
+   s.position.set(x-fx*1.7+fz*.88*sd+(Math.random()-.5)*.4,.4,z-fz*1.7-fx*.88*sd+(Math.random()-.5)*.4);s.life=2.6;s.vx=(Math.random()-.5)*1.2-fx*(sl===2?3:0);s.vz=(Math.random()-.5)*1.2-fz*(sl===2?3:0);s.visible=true}}});
+ for(const s of C.smoke){if(s.life<=0)continue;s.life-=dt;const a=1-s.life/2.6;s.position.x+=s.vx*dt;s.position.z+=s.vz*dt;s.position.y+=dt*(.5+a*.6);const k=1.2+a*6;s.scale.set(k,k,1);s.material.opacity=Math.max(0,.62*(1-a));if(s.life<=0)s.visible=false}
+ // fireworks
+ if(sty==='fireworks'||sty==='tfire'||(sty==='photo'&&t>4)){C.fwT-=dt;if(C.fwT<=0&&t<CELDUR[sty]-2){C.fwT=.45+Math.random()*.4;const p=C.fw.find(q=>q.age>=2.2);if(p){const [cx,cz]=W(-25+Math.random()*50,-26-Math.random()*10),cy=16+Math.random()*16,a=p.geometry.attributes.position.array,sp=8+Math.random()*5;
+   for(let i=0;i<a.length;i+=3){const u=Math.random()*2-1,th=Math.random()*6.283,r=Math.sqrt(1-u*u),m=sp*(.8+Math.random()*.25);a[i]=cx;a[i+1]=cy;a[i+2]=cz;p.vel[i]=r*Math.cos(th)*m;p.vel[i+1]=u*m;p.vel[i+2]=r*Math.sin(th)*m}
+   const TT=TEAMS[C.c.t||(CS.drv[C.c.id]||{}).team]||{};p.material.color.set([TT.c1||'#ff2b3f','#ffd12e','#ffffff','#5ec8ff',TT.c2||'#31d07c'][rnd(5)]);p.age=0;p.visible=true;p.geometry.attributes.position.needsUpdate=true}}}
+ for(const p of C.fw){if(p.age>=2.2)continue;p.age+=dt;const a=p.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){p.vel[i+1]-=4.5*dt;p.vel[i]*=1-dt*.9;p.vel[i+1]*=1-dt*.9;p.vel[i+2]*=1-dt*.9;a[i]+=p.vel[i]*dt;a[i+1]+=p.vel[i+1]*dt;a[i+2]+=p.vel[i+2]*dt}
+  p.geometry.attributes.position.needsUpdate=true;p.material.opacity=Math.max(0,1-(p.age/2.2)**2);if(p.age>=2.2)p.visible=false}
+ // crew and driver
+ const P0=pos[0],n=C.crew.length;C.crew.forEach((f,i)=>{let tx_,tz_,go,run=0,face;
+  if(sty==='photo'){const v=-6.6+i*1.2,[a,b]=W(-3.6,v);tx_=a;tz_=b;go=1;face=base}
+  else{const ring=sty==='tfire'?4.4:3.4,ang=i/n*6.283,cx=sty==='tfire'?W(0,0):[P0[0],P0[1]],ex=cx[0]+Math.cos(ang)*ring,ez=cx[1]+Math.sin(ang)*ring,[sx,sz]=W(-5+i*1.1,13),st=sty==='stand'?3:1.6,ar=st+2;
+   const s=Math.max(0,Math.min(1,(t-st)/(ar-st)));run=s>0&&s<1;tx_=sx+(ex-sx)*s;tz_=sz+(ez-sz)*s;go=s>=1;face=run?Math.atan2(ex-sx,ez-sz):Math.atan2(cx[0]-ex,cx[1]-ez)}
+  const jump=go?Math.max(0,Math.sin(t*7.5+i*1.7))*.42:run?Math.abs(Math.sin(t*14+i))*.12:0;f.position.set(tx_,jump,tz_);f.rotation.y=face;celArms(f,go&&(sty!=='photo'||t>2),t+i)});
+ if(C.drv){const on=t>3;C.drv.visible=on;const m=C.cars[0];m.children.forEach(o=>{if(o.position&&o.position.y===.8&&o.position.z===.18)o.visible=!on});
+  if(on){const fx=Math.sin(P0[2]),fz=Math.cos(P0[2]),rise=Math.min(1,(t-3)/.5);C.drv.position.set(P0[0]+fx*.7,.15+.45*rise+(t>3.6?Math.max(0,Math.sin(t*6))*.12:0),P0[1]+fz*.7);C.drv.rotation.y=P0[2]+Math.PI*.15;celArms(C.drv,t>3.5,t)}}
+ if(C.flag){const g=C.flag.flag.geometry,a=g.attributes.position.array,b=C.flag.base;for(let i=0;i<a.length;i+=3){const u=(b[i]+1.2)/2.4;a[i+2]=Math.sin(b[i]*2.6-t*7)*.22*u}g.attributes.position.needsUpdate=true}
+ // crowd
+ const pf=TFANS;TFANS=C.fans;try{fanPose(dt,pos.map(p=>({x:p[0],z:p[1],fin:false,v:50})))}catch(e){}TFANS=pf;
+ // camera
+ const [ox,oz]=W(0,0);let des=48;
+ if(sty==='donuts'||sty==='tandem'||sty==='fig8'){const a=t*.22+.6,r=sty==='donuts'?17:23;const cx=sty==='donuts'&&t<3?P0[0]:ox,cz=sty==='donuts'&&t<3?P0[1]:oz;cam.position.set(ox+Math.cos(a)*r,sty==='donuts'?4.2:6,oz+Math.sin(a)*r);cam.lookAt(cx,.6,cz)}
+ else if(sty==='burnout'){const [a,b]=W(-9,6);cam.position.set(a,1.7,b);cam.lookAt(P0[0],.7,P0[1]);des=t>5.5?40:52}
+ else if(sty==='flag'){const fx=Math.sin(P0[2]),fz=Math.cos(P0[2]),tx2=P0[0]+fz*8.5-fx*4,tz2=P0[1]-fx*8.5-fz*4;if(!C.camOk||t<.1){cam.position.set(tx2,2.6,tz2);C.camOk=1}else cam.position.lerp(THREE_V().set(tx2,2.6,tz2),Math.min(1,dt*3));cam.lookAt(P0[0]+fx*2,1.6,P0[1]+fz*2)}
+ else if(sty==='fireworks'||sty==='tfire'){const [a,b]=W(-6+Math.sin(t*.2)*3,16);cam.position.set(a,2,b);const [la,lb]=W(0,-10);cam.lookAt(la,7.5,lb);des=56}
+ else if(sty==='stand'){const a=1.1+t*.12,r=11;cam.position.set(P0[0]+Math.cos(a)*r,3,P0[1]+Math.sin(a)*r);cam.lookAt(P0[0],1.3,P0[1])}
+ else if(sty==='photo'){const [a,b]=W(13-t*.25,Math.sin(t*.3)*1.5);cam.position.set(a,2.3,b);const [la,lb]=W(-1,0);cam.lookAt(la,t>4?3:1.4,lb);des=t>4?58:46}
+ celRender(cam,des)}
+function celRender(cam,des){const cv=CEL.cv,Wd=cv.clientWidth,Ht=cv.clientHeight;if(!Wd||!Ht)return;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(Wd*dpr)){cv.width=Math.round(Wd*dpr);cv.height=Math.round(Ht*dpr)}
+ const src=R3.domElement,sw=src.width,sh=src.height,ar=cv.width/cv.height;let cw=sw,ch=sw/ar;if(ch>sh){ch=sh;cw=sh*ar}
+ cam.aspect=sw/sh;cam.fov=2*Math.atan(Math.tan(des*Math.PI/360)*sh/ch)*180/Math.PI;cam.updateProjectionMatrix();
+ try{R3.render(CEL.sc,cam);cv.getContext('2d').drawImage(src,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,cv.width,cv.height)}catch(e){}}
+function celShow(c,next){const ttl=c.k==='d'?`${CS.drv[c.id].n} celebrates`:`${tn(c.t)} celebrate`;
+ $('#ivB').innerHTML=`<p style="margin:0;color:var(--warn);font:800 12px Saira,sans-serif;letter-spacing:.08em">${c.y} ${esc(sName(c.s)).toUpperCase()} CHAMPIONSHIP CELEBRATION</p><h3 style="margin:4px 0 10px">${esc(ttl)}</h3><canvas id="celCv" style="width:100%;height:min(56vw,340px);border-radius:10px;background:#000;display:block"></canvas><p style="margin:10px 0 0">${esc(celText(c))}</p><button class="btn" id="ivOk" style="margin-top:12px">Continue</button>`;
+ $('#iv').classList.add('on');if(!celStart($('#celCv'),c)){next();return}
+ $('#ivOk').onclick=()=>{celStop();$('#iv').classList.remove('on');next()}}
 // who gets promoted: results and age both matter
 const qual=d=>d.r[0]+(d.age<=23?Math.min(4,Math.max(0,d.pot-d.r[0])*.15):0)-(d.age>=35?(d.age-34)*1.5:0);
 function prosp(d,target){const lower=target==='F2'?'FDL':'F2',from=d.ser==='FA'?d.fs:d.ser,lp=d.ls===lower?(d.lp||9):9;if(from!==lower&&d.ls!==lower)return qual(d);
@@ -4032,6 +4129,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:36,d:'December 20, 2026',t:'Title celebrations and tougher top seats',items:['After a championship is announced you now watch the celebration in 3D at the circuit: donuts, burnouts, figure-eights, a flag lap, fireworks, standing on the car, and team photos for the constructors. It changes every season.','The top teams rarely sign drivers straight from F2 now. They won’t drop an established driver for a junior, but if a seat opens and nobody better is available, they might take the chance.','In career mode, offers from the top teams are harder to get: you need to be clearly better than the driver you would replace.']},
 {id:35,d:'December 20, 2026',t:'Career: you have to earn your contracts',items:['Teams now only offer you a deal if you deserve one. Your own team re-signs you only if you perform and get on with them. Other teams want results, and a good reputation in the paddock.','Disrespect your team or underperform and you can end up with no offers at all. Then you can sit out a season as a free agent and hope someone calls next winter, or retire.']},
 {id:34,d:'December 20, 2026',t:'TV broadcast replays',items:['Replays now open in TV broadcast mode: the camera follows the race like TV would, staying with the leader and cutting to close battles, overtakes and cars in trouble, with captions and a mix of trackside, helicopter and chase shots.','The old TV cameras are still there as Trackside, plus Chase cam and Onboard for following one driver.']},
 {id:33,d:'December 20, 2026',t:'Smoother controls and flying laps',items:['Fixed touch controls sometimes getting stuck pressed (for example after sliding a finger off a pedal, using two fingers, or switching apps).','Menu items no longer stay highlighted after you tap them.','Flying laps (qualifying, time trials and the Daily Challenge) now start a little further back, and the car drives itself for 3 seconds with a countdown before you take over.']},
