@@ -1173,13 +1173,16 @@ var WHEEL={a:0,held:false,pid:null,last:0};
  w.addEventListener('pointermove',e=>{if(!WHEEL.held||e.pointerId!==WHEEL.pid)return;const a=ang(e);let d=a-WHEEL.last;if(d>180)d-=360;if(d<-180)d+=360;WHEEL.last=a;WHEEL.a=Math.max(-220,Math.min(220,WHEEL.a+d))});
  const up=e=>{if(e.pointerId!==WHEEL.pid)return;WHEEL.held=false;WHEEL.pid=null};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('lostpointercapture',up);w.addEventListener('contextmenu',e=>e.preventDefault())})();
 const TBTN=[];
-function tbtn(b,k){const ids=new Set(),sync=()=>{if(ids.size){keys.add(k);b.classList.add('dn')}else{keys.delete(k);b.classList.remove('dn')}},
- on=e=>{e.preventDefault();ids.add(e.pointerId);try{b.releasePointerCapture(e.pointerId)}catch(x){}sync()},off=e=>{ids.delete(e.pointerId);sync()};
- b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault());
- TBTN.push({drop:id=>{if(ids.delete(id))sync()},clear:()=>{ids.clear();sync()}})}
+// Touch buttons follow the fingers that are actually on the screen right now (rebuilt on every touch event), so a button can never stay held after you let go.
+function tbtn(b,k){const x={b,k,on:false,set(v){if(v===x.on)return;x.on=v;if(v){keys.add(k);b.classList.add('dn')}else{keys.delete(k);b.classList.remove('dn')}}};TBTN.push(x);
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){e.preventDefault();x.set(true)}});
+ b.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false})}
+function tsync(e){const down=new Set();for(const t of e.touches){const el=document.elementFromPoint(t.clientX,t.clientY),bt=el&&el.closest&&el.closest('#touch button,#touchMP [data-key]');if(bt)down.add(bt)}for(const x of TBTN)x.set(down.has(x.b))}
+for(const ev of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(ev,tsync,{passive:true,capture:true});
+addEventListener('mouseup',()=>{for(const x of TBTN)x.set(false)});
 $$('#touch button').forEach(b=>tbtn(b,'t'+b.dataset.k));
-function inputReset(){for(const t of TBTN)t.clear();keys.clear();if(typeof WHEEL!=='undefined'){WHEEL.held=false;WHEEL.pid=null}}
-addEventListener('pointerup',e=>{for(const t of TBTN)t.drop(e.pointerId)},true);addEventListener('pointercancel',e=>{for(const t of TBTN)t.drop(e.pointerId)},true);
+function inputReset(){for(const x of TBTN)x.set(false);keys.clear();if(typeof WHEEL!=='undefined'){WHEEL.held=false;WHEEL.pid=null}}
 addEventListener('blur',inputReset);document.addEventListener('visibilitychange',()=>{if(document.hidden)inputReset()});addEventListener('pagehide',inputReset);
 let ksteer=0,gpPrev=[];
 function readInput(dt){
