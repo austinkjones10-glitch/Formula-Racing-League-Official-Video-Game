@@ -451,6 +451,15 @@ const NUMS={LO:16,JA:22,ES:7,ER:11,OH:4,LD:31,LM:8,EM:18,YN:3,JP:12,DD:27,EW:44,
 const noOf=c=>DRV[c]&&DRV[c].num?'1':String(NUMS[c]||'');
 const FAM=[['Austin Jones','league owner'],['Wyatt Jones','owner of Speed Demon Racing; Austin Jones’s brother'],['Wyatt Jones Jr.','F2/FDL driver; son of Wyatt Jones (a separate person)']];
 const REL=[['LM','EM','Uncle and nephew'],['LO','MO','Brothers'],['AD','LD','Cousins'],['J0','J1','Brothers'],['X_WJ','X_AJ','Brothers'],['X_WJ','J6','Parent and child'],['J0','JP','Cousins'],['J1','JP','Cousins']];
+// the official 2015–16 offseason moves (shown on the menu and added to the news of every new 2016 save)
+const OFF16=[
+ ['Luca Moretti announces 2016 will be his final season','market','The three-time champion will retire at the end of the year after one last season with Falcon GP.'],
+ ['Erik Svensson signs with Monarch Racing for two years','market','“I have always thought I would be Titan for life, and there is nothing I want more than to be a Titan Motorsport driver forever. I have loved every minute being part of this team, but as I age I realize I am no longer at my peak, and I am no longer the favorite to win the championships. I have thought about this long and hard, and I think what I am meant to do now is go and help a struggling franchise. Cheese and Brawn has struggled since the beginning. Then they finally got their breakthrough with Beckham before the tragedy we all know happened. I think that now as they take their next chapter becoming Monarch Racing, I am meant to go help them rebuild for the rest of my career. So thank you Titan nation, I bleed Green and Black for life. Go Monarch.”'],
+ ['Aiden Park signs with Titan Motorsport for two years','market','The 2015 F2 champion steps up to the Formula Racing League and takes Erik Svensson’s seat at Titan.'],
+ ['Drew Drinon re-signs with Turbo for two years','market'],
+ ['Ethan Walker re-signs with Velocity Dynamics for one year','market'],
+ ['Diego Morales is left without a seat for 2016','market','Monarch Racing chose Erik Svensson, and no other team had space.'],
+ ['Aiden and Saven Park find out Ji-hoon Park is their cousin','paddock','The Park brothers and Ji-hoon have discovered they are cousins.']];
 
 const FDLR=[1,3,6,9];
 const CIRC=[['Melbourne','Australia'],['Suzuka','Japan'],['Barcelona','Spain'],['Monte Carlo','Monaco'],['Silverstone','England'],['Monza','Italy'],['Spa-Francorchamps','Belgium'],['Austin','Texas, USA'],['São Paulo','Brazil'],['Abu Dhabi','United Arab Emirates']];
@@ -754,10 +763,11 @@ $('#menuList').addEventListener('click',e=>{const b=e.target.closest('[data-m]')
 $('#news').innerHTML=[
  ['Champion','Liam O’Connor carries #1 into 2016 after a five-win 2015 title.'],
  ['Constructors','Speed Demon Racing are back-to-back constructors’ champions (2014, 2015).'],
- ['New name','Cheese and Brawn races as Monarch Racing from 2016 with Diego Morales and Michael O’Connor.'],
- ['Contract watch','Erik Svensson, Drew Drinon, Ethan Walker and Diego Morales enter the final year of their deals.'],
- ['Family','Luca Moretti (36) and nephew Enzo (21) stay together at Falcon GP.']].map(([b,t])=>`<li><b>${esc(b)}</b> · ${esc(t)}</li>`).join('');
+ ['New name','Cheese and Brawn races as Monarch Racing from 2016, with Erik Svensson and Michael O’Connor.'],
+ ['Farewell tour','Luca Moretti (36) races his final season, alongside nephew Enzo (21) at Falcon GP.'],
+ ['Contract watch','Luca Moretti and Ethan Walker enter the final year of their deals.']].map(([b,t])=>`<li><b>${esc(b)}</b> · ${esc(t)}</li>`).join('');
 $('#news').insertAdjacentHTML('beforebegin','<p style="margin:0 0 4px;font-size:13px"><span class="dcb"><i>DC</i>Daniel Cross</span><span class="muted">FRL insider and lead analyst</span></p>');
+$('#news').insertAdjacentHTML('afterend',`<h3 style="margin:16px 0 6px">Offseason moves</h3><ul class="news offm">${OFF16.map(([t,k,b])=>b&&b.length>140?`<li><details><summary style="cursor:pointer"><b>${esc(t)}</b> <span class="muted">· read the statement</span></summary><p style="margin:6px 0 0;font-style:italic">${esc(b)}</p></details></li>`:`<li><b>${esc(t)}</b>${b?` · <span class="muted">${esc(b)}</span>`:''}</li>`).join('')}</ul>`);
 
 const DEV={
 career:['Career Mode',['Create a driver: name, nationality, age, face, hair, eyes, skin tone, build, number, helmet and suit.','Pick a starting seat from the teams with an open contract.','Multi-season careers with contracts, extensions, free agency and transfers.','Attribute growth that depends on results, training and age, so rookies take time to develop.','Full race weekends: three practice sessions, qualifying and the race, each played or simulated.','A news feed built only from things that happen in your save.']],
@@ -1539,14 +1549,7 @@ function off2016(){const D=CS.drv;
  const ap=D.J0;if(ap&&ap.ser==='FRL'){ap.con=1;ap.tag='APK';ap.ls='F2';ap.lp=1}
  if(D.DM)release(D.DM);
  for(const t of teamsOf('F2'))while(teamDrivers(t).length<2)genRookie('F2',t);
- const N=(t,k,b)=>addNews(t,k,b);
- N('Luca Moretti announces 2016 will be his final season','market','The three-time champion will retire at the end of the year after one last season with Falcon GP.');
- N('Erik Svensson signs with Monarch Racing for two years','market','“I have always thought I would be Titan for life, and there is nothing I want more than to be a Titan Motorsport driver forever. I have loved every minute being part of this team, but as I age I realize I am no longer at my peak, and I am no longer the favorite to win the championships. I have thought about this long and hard, and I think what I am meant to do now is go and help a struggling franchise. Cheese and Brawn has struggled since the beginning. Then they finally got their breakthrough with Beckham before the tragedy we all know happened. I think that now as they take their next chapter becoming Monarch Racing, I am meant to go help them rebuild for the rest of my career. So thank you Titan nation, I bleed Green and Black for life. Go Monarch.”');
- N('Aiden Park signs with Titan Motorsport for two years','market','The 2015 F2 champion steps up to the Formula Racing League and takes Erik Svensson’s seat at Titan.');
- N('Drew Drinon re-signs with Turbo for two years','market');
- N('Ethan Walker re-signs with Velocity Dynamics for one year','market');
- N('Diego Morales is left without a seat for 2016','market','Monarch Racing chose Erik Svensson, and no other team had space.');
- N('Aiden and Saven Park find out Ji-hoon Park is their cousin','paddock','The Park brothers and Ji-hoon have discovered they are cousins.')}
+ for(const [t,k,b] of OFF16)addNews(t,k,b)}
 function val(d){const a=d.age;let v=d.r[0]+Math.max(0,d.pot-d.r[0])*(a<=22?.3:a<=26?.15:0)-(a>33?(a-33)*1.5:0);
  if(d.ls==='F2'&&d.lp<=3)v+=(4-d.lp)*1.5;if(d.ls==='FDL'&&d.lp<=3)v+=(4-d.lp)*1.2;if(d.ls==='FRL'&&d.lp)v+=Math.max(0,8-d.lp)*.3;return v}
 function release(d,arr,txt){if(d.ser!=='FA')d.fs=d.ser;d.ser='FA';d.team=null;d.con=0;d.fa=0;if(arr&&txt)arr.push(txt)}
@@ -4381,6 +4384,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:45,d:'December 21, 2026',t:'Offseason moves on the menu',items:['The Paddock panel on the main menu now lists every 2016 offseason move, including Erik Svensson’s full statement.']},
 {id:44,d:'December 21, 2026',t:'The official 2016 offseason',items:['Erik Svensson leaves Titan Motorsport for Monarch Racing on a two-year deal. Aiden Park, the 2015 F2 champion, takes his seat at Titan for two years.','Luca Moretti has announced 2016 will be his final season, and he retires at the end of it.','Drew Drinon re-signs with Turbo for two years and Ethan Walker with Velocity Dynamics for one. Diego Morales is left without a seat.','Aiden and Saven Park are now cousins of Ji-hoon Park.','These changes apply to new saves that start in 2016.']},
 {id:43,d:'December 21, 2026',t:'Monaco rewards experience',items:['At Monaco, older drivers with more seasons behind them are faster and make fewer mistakes, in all three series. Young rookies find it much harder there.']},
 {id:42,d:'December 21, 2026',t:'Corrected junior ages',items:['Ages in the official 2011–2015 F2 and FDL results have been corrected.']},
