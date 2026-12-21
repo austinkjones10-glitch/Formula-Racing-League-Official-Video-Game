@@ -1078,8 +1078,13 @@ function buildIntro(cfg){const r=race,ci=CIRC[cfg.circ],wxn={dry:'Dry',wet:'Wet'
   if(g[0])rows.push(`On pole, it’s ${g[0].name} for ${tm(g[0])}${g[1]?`, with ${g[1].name} alongside`:''}.`);
   if(g[3])rows.push(`Row two: ${g[2].name} and ${g[3].name}.`);if(g[5])rows.push(`Row three: ${g[4].name} and ${g[5].name}.`);
   const mm=mine.filter(c=>c.g>5);
-  say(`Welcome to ${ci[0]}${cfg.career&&!cfg.mp?', round '+(cfg.circ+1)+' of 10':''}. Here’s your starting grid. ${rows.join(' ')}${mm.length?' '+mm.map(c=>`${c.name} lines up in P${c.g+1}.`).join(' '):''} ${wxn==='Dry'?'Conditions are dry.':wxn==='Wet'?'It’s wet out there.':'Rain is expected later on.'}`,1)}}
-function introCam(){const T=race.T,N=T.N,n=race.cars.length,t=1-Math.max(0,RS.intro)/10,s0=30,s1=-(16+(n-1)*9+12),sp=s0+(s1-s0)*Math.min(1,t*1.05),i=Math.floor((((sp%T.len)+T.len)%T.len)/T.ds)%N,j=(i+Math.round(-6/T.ds)+N)%N;
+  const wt=`Welcome to ${ci[0]}${cfg.career&&!cfg.mp?', round '+(cfg.circ+1)+' of 10':''}. Here’s your starting grid. ${rows.join(' ')}${mm.length?' '+mm.map(c=>`${c.name} lines up in P${c.g+1}.`).join(' '):''} ${wxn==='Dry'?'Conditions are dry.':wxn==='Wet'?'It’s wet out there.':'Rain is expected later on.'}`;say(wt,1);try{annIntroChamp(wt)}catch(e){console.warn(e)}}}
+function annIntroChamp(wt){const Ch=annChamp();if(!Ch)return;const L=[];annPre(Ch,L);if(!L.length)return;
+ const st=annSort(Ch,Ch.D).slice(0,3);if(st.length&&!(Ch.r===0)){$('#icB').insertAdjacentHTML('beforeend',`<p style="margin-top:6px"><span class="muted">Championship:</span> ${st.map(([id,p],i)=>`${i+1}. ${esc(annN(id))} ${p}`).join(' · ')}</p>`)}
+ if(S.ann==='off')return;RS.chSaid=0;RS.chL=L;const w=x=>x.split(/\s+/).length/2.6;let t0=w(wt)+.5;
+ for(const [t,h] of L){const at=t0;setTimeout(()=>{if(RS&&RS.intro>0){RS.chSaid++;say(t,2,h)}},at*1000);t0+=w(t)+.5}
+ RS.iL=Math.min(30,Math.max(10,t0+.8));RS.intro=RS.iL}
+function introCam(){const T=race.T,N=T.N,n=race.cars.length,t=1-Math.max(0,RS.intro)/(RS.iL||10),s0=30,s1=-(16+(n-1)*9+12),sp=s0+(s1-s0)*Math.min(1,t*1.05),i=Math.floor((((sp%T.len)+T.len)%T.len)/T.ds)%N,j=(i+Math.round(-6/T.ds)+N)%N;
  cam.position.set(T.x[i]+T.nx[i]*13,3.2+Math.sin(t*3)*.8,T.z[i]+T.nz[i]*13);cam.lookAt(T.x[j],.6,T.z[j]);cam.fov=48;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();cam.userData.lc=-1;
  $('#icA').classList.toggle('on',t<.42);$('#icB').classList.toggle('on',t>=.45&&t<.97)}
 function endIntro(){if(!RS)return;RS.intro=0;document.body.classList.remove('intro');$('#intro').classList.remove('on');$('#icA').classList.remove('on');$('#icB').classList.remove('on')}
@@ -3986,6 +3991,24 @@ addEventListener('pointerdown',function pr(){try{if(window.speechSynthesis&&wind
 function annStop(){try{ANN.t&&ANN.t.stop().catch(()=>{})}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}ANN.q=0}
 const annFam=(a,b)=>a&&b&&famLinks().some(([x,y])=>(x===a.code&&y===b.code)||(x===b.code&&y===a.code));
 const ANNT={
+champ:['{a} IS THE CHAMPION! {a} wins the {y} {s} title!','THERE IT IS! {a} IS THE {y} {s} CHAMPION! What a season!','They’ve done it! {a} is crowned the {y} {s} champion!','Get the champagne ready! {a} IS THE {y} {s} CHAMPION!'],
+champFinal:['At the very last round, {a} TAKES THE TITLE! {a} IS THE {y} {s} CHAMPION!','It went all the way to the final race, and {a} IS THE CHAMPION! Unbelievable!'],
+preFirst:['Round one of the {y} {s} season. Everyone starts on zero points, and the championship begins right here.','A brand new {y} {s} season starts today. Nobody has a point yet.'],
+preStd:['Into {c}, {L} leads the championship on {p} points, {g} clear of {S}.{t}','The standings coming into {c}: {L} on top with {p} points, {S} {g} behind.{t}','{L} arrives in {c} as championship leader, {g} points ahead of {S}.{t}'],
+preTie:['It could not be closer: {L} and {S} are level on {p} points coming into {c}.'],
+preDone:['{a} has already wrapped up the {y} {s} title. Today is about pride, and the fight for second.'],
+preWin:['Here’s what’s at stake: if {L} wins today, the title is theirs!','{L} can clinch the championship here today with a win!'],
+preMaybe:['{L} could even clinch the title today, if they win and {S} has a bad day.','A title could be decided today: {L} needs a big result and some help from {S}’s rivals.'],
+preFinal:['It all comes down to this. The final round, and {L} leads {S} by {g}. {S} needs to outscore {L} by {n} points to snatch the title!','Final race of the year! {g} points between {L} and {S}, and the championship is on the line!'],
+preFinalTie:['Final round, and {L} and {S} are level on points! Whoever finishes ahead takes the title!'],
+preFight:['{k} drivers can still win the title with {r} races to go.','With {r} races left, {k} drivers are still mathematically in the title fight.'],
+preMe:['{a} comes in P{p} in the standings, {g} points off the lead.','{a} is P{p} in the championship, {g} behind the leader.'],
+projLead:['If the race finished right now, {L} would lead the championship by {g} over {S}.','As it stands, {L} would be {g} points clear of {S} in the standings.'],
+projSwap:['If it stays like this, {L} takes the championship lead from {O}!','Big moment for the title! As it stands, {L} would go top of the standings!'],
+projTie:['As it stands, {L} and {S} would be level on points!'],
+projClinch:['As it stands, {L} would be crowned champion!','If it finishes like this, {L} is the champion!'],
+projClinchOff:['As it stands, the title fight goes on. {L} can’t wrap it up from here.'],
+postStd:['No title decided today. {L} now leads {S} by {g} points with {r} race{pl} to go.','The championship rolls on: {L} leads by {g} from {S}, {r} race{pl} left.'],
 start:['Lights out and away we go in {c}!','It’s lights out in {c}, and {l} gets the jump!','And they’re off! {l} leads them into turn one in {c}!','Five red lights… and away they go! {l} leads in {c}!'],
 lead:['{a} takes the lead! What a move on {b}!','There it is! {a} is through into the lead!','{a} goes past {b}, and we have a new leader!','Unbelievable! {a} snatches the lead from {b}!','Into the lead goes {a}! {b} had no answer!'],
 famLead:['Family drama at the front! {a} gets past {b} for the lead!','Brother against brother, uncle against nephew: {a} takes the lead from {b}!'],
@@ -4021,14 +4044,15 @@ win:['{a} wins in {c}!','It’s {a}! Victory in {c}!','{a} takes the chequered f
 winClose:['What a finish! {a} wins by just {g} seconds!','By the narrowest of margins! {a} wins it!'],
 winMe:['{a} wins! What a drive! Absolutely brilliant!','Get in there! {a} wins in {c}!','Victory for {a}! Take a bow!'],
 meFin:['{a} crosses the line in P{p}.','P{p} for {a} at the flag.']};
-function ann(key,v,pri,hype){const L=ANNT[key];if(!L)return;const A=RS.ann||{},last=(A.lastT=A.lastT||{})[key];let i=rnd(L.length);if(L.length>1&&i===last)i=(i+1)%L.length;A.lastT[key]=i;
- say(L[i].replace(/\{(\w+)\}/g,(_,k)=>v[k]!=null?v[k]:''),pri,hype)}
+function annText(key,v){const L=ANNT[key];if(!L)return '';const A=RS.ann||(RS.annLT=RS.annLT||{}),last=(A.lastT=A.lastT||{})[key];let i=rnd(L.length);if(L.length>1&&i===last)i=(i+1)%L.length;A.lastT[key]=i;
+ return L[i].replace(/\{(\w+)\}/g,(_,k)=>v[k]!=null?v[k]:'')}
+function ann(key,v,pri,hype){const t=annText(key,v);if(t)say(t,pri,hype)}
 function sndTip(){const el=$('#sndTip');if(el)el.classList.toggle('on',!!(RS&&ANN.t&&ANN.drawn&&!ANN.on&&S.ann==='voice'))}
 function say(text,pri,hype){if(!RS||S.ann==='off')return;const cap=$('#ann');cap.textContent=text;cap.classList.add('on');cap.classList.toggle('hype',!!hype);RS.capT=hype?7:6;
  if(S.ann!=='voice')return;const rate=hype?1.28:1.08;
  if(ANN.t){if(ANN.off||(ANN.drawn&&!ANN.on))return;if(!pri&&!hype&&ANN.q>=1)return;if(hype&&ANN.q>=2){ANN.t.speak(text,{voice:'buttery',rate}).catch(()=>{});ANN.q=1;return}ANN.q++;const busy=ANN.state&&ANN.state!=='idle',pr=busy?ANN.t.add(text,{voice:'buttery',rate}):ANN.t.speak(text,{voice:'buttery',rate});
   pr.then(()=>{ANN.q=Math.max(0,ANN.q-1)}).catch(e=>{ANN.q=Math.max(0,ANN.q-1);if(e&&(e.code==='not_granted'||e.code==='unavailable'))ANN.off=true})}
- else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{if(pri||hype)speechSynthesis.cancel();else if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(text);u.rate=hype?1.25:1.05;u.pitch=hype?1.3:1;speechSynthesis.speak(u)}catch(e){}}}
+ else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{if((pri||hype)&&pri!==2)speechSynthesis.cancel();else if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(text);u.rate=hype?1.25:1.05;u.pitch=hype?1.3:1;speechSynthesis.speak(u)}catch(e){}}}
 function annMsg(m){const r=race,c=CIRC[RS.cfg.circ][0],me=RS.me;
  if(/^Lights out/.test(m))ann('start',{c,l:r.order[0].name},1,1);
  else if(/^Pit stop · /.test(m)){const p=m.split(' · '),t=parseFloat(p[2]),car=r.cars.find(x=>x.name===p[1]),imp=car&&(car.pos<=6||car===me);if(!imp&&Math.random()<.6)return;ann(t<2.6?'pitFast':t>3.1?'pitSlow':'pit',{a:p[1],t:t.toFixed(1),ty:p[3].toLowerCase()},0,t<2.6||t>3.1)}
@@ -4037,6 +4061,43 @@ function annMsg(m){const r=race,c=CIRC[RS.cfg.circ][0],me=RS.me;
  else if(/^Race control: rain/.test(m))ann('rain',{},1,1);
  else if(/^Chequered flag/.test(m)){const w=r.order[0],s2=r.order[1],g=s2&&s2.fin===false?(s2.gap-w.gap):1;RS.ann.won=1;
   if(me&&me===w&&!RS.cfg.spectate)ann('winMe',{a:w.name,c},1,1);else if(s2&&s2.gap-w.gap>.005&&s2.gap-w.gap<.5)ann('winClose',{a:w.name,g:Math.max(0,s2.gap-w.gap).toFixed(2)},1,1);else ann('win',{a:w.name,c},1,0)}}
+// ---------- championship awareness for the announcer ----------
+function annChamp(){if(!CS||!race||!RS||!(RS.cfg.career||RS.cfg.mgr||RS.cfg.own)||(RS.cfg.mode&&RS.cfg.mode!=='race'))return null;
+ const c0=race.cars.find(x=>CS.drv[x.code]);if(!c0)return null;const ser=CS.drv[c0.code].ser;if(!CS.res||!CS.res[ser])return null;const r=CS.round,left=ser==='FDL'?FDLR.filter(x=>x>r).length:9-r;
+ const D={},W={};CS.res[ser].forEach((rr,k)=>{if(!rr||k>=r)return;rr.o.forEach(([id,t,dnf],i)=>{D[id]=(D[id]||0)+(dnf?0:PTS[i]||0);if(!i&&!dnf)W[id]=(W[id]||0)+1})});
+ for(const d of seriesDrivers(ser))D[d.id]=D[d.id]||0;const Ch={ser,left,D,W,r,done:CS.cl&&CS.cl[CS.season+ser+'d']};if(!Ch.done){const st=annSort(Ch,D);if(st.length>1&&st[0][1]-st[1][1]>PTS[0]*(left+1))Ch.done=st[0][0]}return Ch}
+function annSort(Ch,D){return Object.entries(D).filter(([id])=>CS.drv[id]).sort((a,b)=>b[1]-a[1]||(Ch.W[b[0]]||0)-(Ch.W[a[0]]||0))}
+function annProj(Ch){const D=Object.assign({},Ch.D);let i=0;for(const c of race.order){if(!CS.drv[c.code])continue;if(!c.dnf)D[c.code]=(D[c.code]||0)+(PTS[i]||0);i++}return annSort(Ch,D)}
+const annN=id=>CS.drv[id]?CS.drv[id].n:id;
+function annClinched(Ch,st){return st.length>1&&(Ch.left===0?st[0][1]>st[1][1]:st[0][1]-st[1][1]>PTS[0]*Ch.left)}
+function annPre(Ch,out){const ann=(k,v,pri,hype)=>out.push([annText(k,v),!!hype]),y=CS.season,s=sName(Ch.ser),c=CIRC[RS.cfg.circ][0],st=annSort(Ch,Ch.D);if(st.length<2)return;
+ if(Ch.done){ann('preDone',{a:annN(Ch.done),y,s},1,0);return}
+ if(Ch.r===0||st[0][1]===0){ann('preFirst',{y,s},1,0);return}
+ const [L,lp]=st[0],[S,sp]=st[1],g=lp-sp,t3=st[2]?` ${annN(st[2][0])} is third, ${lp-st[2][1]} back.`:'';
+ if(g===0&&Ch.left>0)ann('preTie',{L:annN(L),S:annN(S),p:lp,c},1,0);else if(Ch.left>0)ann('preStd',{L:annN(L),S:annN(S),p:lp,g,c,t:t3},1,0);
+ if(Ch.left===0){if(g===0)ann('preFinalTie',{L:annN(L),S:annN(S)},1,1);else if(g<=PTS[0])ann('preFinal',{L:annN(L),S:annN(S),g,n:g+1},1,1);else ann('preDone',{a:annN(L),y,s},1,0)}
+ else if(g+PTS[0]-PTS[1]>PTS[0]*Ch.left)ann('preWin',{L:annN(L)},1,1);
+ else if(g+PTS[0]>PTS[0]*Ch.left)ann('preMaybe',{L:annN(L),S:annN(S)},1,0);
+ else{const k=st.filter(x=>x[1]+PTS[0]*(Ch.left+1)>=lp).length;if(k>1)ann('preFight',{k,r:Ch.left+1},0,0)}
+ const me=RS.me;if(RS.cfg.career&&!RS.cfg.spectate&&me&&CS.drv[me.code]){const i=st.findIndex(x=>x[0]===me.code);if(i>=3)ann('preMe',{a:me.name,p:i+1,g:lp-st[i][1]},0,0)}}
+function annChampTick(dt){const A=RS.ann,r=race;if(A.ch===undefined)A.ch=annChamp();const Ch=A.ch;if(!Ch)return;
+ if(!A.pre){let L=RS.chL;if(L){if(RS.intro>0)return;L=L.slice(RS.chSaid||0)}else{L=[];try{annPre(Ch,L)}catch(e){console.warn(e)}}A.pre=1;L.forEach(([t,h],i)=>say(t,i?2:1,h&&i===L.length-1));return}
+ if(Ch.done||r.phase!=='race')return;const st0=annSort(Ch,Ch.D);if(st0.length<2)return;
+ // after the flag: wait for the title contenders to finish, then call it
+ if(A.won){if(A.chOut)return;const pj=annProj(Ch),fin=id=>{const c=r.cars.find(x=>x.code===id);return !c||c.fin||c.dnf};if(!r.over&&!(fin(pj[0][0])&&fin(pj[1][0])))return;A.chOut=1;
+  const y=CS.season,s=sName(Ch.ser);if(annClinched(Ch,pj)){A.chT=1;ann(Ch.left===0?'champFinal':'champ',{a:annN(pj[0][0]),y,s},1,1);CS.annCl=CS.annCl||{};CS.annCl[y+Ch.ser]=1}
+  else if(Ch.left>0&&Ch.r>0)ann('postStd',{L:annN(pj[0][0]),S:annN(pj[1][0]),g:pj[0][1]-pj[1][1],r:Ch.left,pl:Ch.left>1?'s':''},0,0);return}
+ A.pt=(A.pt||0)+dt;A.pcool=(A.pcool||0)-dt;if(A.pt<1)return;A.pt=0;
+ const pj=annProj(Ch),ld=r.order[0],L=pj[0][0],S=pj[1][0],g=pj[0][1]-pj[1][1],cl=annClinched(Ch,pj),O=st0[0][0];
+ const mark=Math.max(1,Math.floor(r.laps/3)),lastLap=r.laps>1&&ld.lap===r.laps-1;
+ if(A.pL===undefined){A.pL=O;A.pC=false}
+ const swap=L!==A.pL,clCh=cl!==A.pC;
+ if(A.cool>0||A.pcool>0)return;
+ if(clCh){A.pC=cl;A.pL=L;ann(cl?'projClinch':'projClinchOff',{L:annN(L)},1,cl);A.pcool=18;A.cool=5;return}
+ if(swap&&L!==O&&g>0){A.pL=L;ann('projSwap',{L:annN(L),O:annN(O)},1,1);A.pcool=20;A.cool=5;return}
+ if(swap){A.pL=L}
+ if((ld.lap===mark&&!A.pm1)||(lastLap&&!A.pm2)){if(ld.lap===mark)A.pm1=1;if(lastLap)A.pm2=1;
+  if(g===0)ann('projTie',{L:annN(L),S:annN(S)},0,0);else ann('projLead',{L:annN(L),S:annN(S),g},0,0);A.pcool=15;A.cool=4}}
 function annTick(dt){const me0=RS.me,r=race,A=RS.ann||(RS.ann={t:0,msgN:0,evN:0,lead:null,pos:null,bt:{},cool:0,fl:0,half:0,tyr:{},hitT:{}});A.cool-=dt;
  while(A.msgN<r.msgs.length)annMsg(r.msgs[A.msgN++].text);
  const ev=r.ev||[];while(A.evN<ev.length){const e=ev[A.evN++],ca=r.cars.find(c=>c.code===e.a),cb=e.b&&r.cars.find(c=>c.code===e.b),imp=x=>x&&(x.pos<=6||x===RS.me);
@@ -4045,6 +4106,7 @@ function annTick(dt){const me0=RS.me,r=race,A=RS.ann||(RS.ann={t:0,msgN:0,evN:0,
   else if(e.k==='wall'&&(imp(ca)||ca===RS.me)){ann(e.d>.5?'wallBig':'wall',{a:ca.name},1,ca===RS.me||ca.pos<=3);A.cool=4}
   else if(e.k==='off'&&imp(ca)&&A.cool<=0){ann('off',{a:ca.name},0,ca.pos<=3||ca===RS.me);A.cool=4}
   else if(e.k==='err'&&imp(ca)&&A.cool<=0&&Math.random()<.6){ann('err',{a:ca.name});A.cool=4}}
+ try{annChampTick(dt)}catch(e){console.warn(e)}
  if(me0&&me0.fin&&!A.mf&&!RS.cfg.spectate&&r.order[0]!==me0){A.mf=1;ann('meFin',{a:me0.name,p:me0.pos},1,me0.pos<=3)}
  if(r.phase!=='race'||A.won)return;A.t+=dt;if(A.t<1)return;A.t=0;
  const o=r.order,ld=o[0],me=RS.me,lastLap=r.laps>1&&ld.lap===r.laps-1;
@@ -4129,6 +4191,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:37,d:'December 20, 2026',t:'The announcer follows the championship',items:['Before the race the announcer runs through the championship standings and what’s at stake: who can clinch the title today, who’s still in the fight, and how far back you are.','During the race you hear what the standings would be if it finished right then, including when the championship lead would change hands or someone would be crowned.','When a driver clinches the title, the announcer yells it as soon as they cross the line.']},
 {id:36,d:'December 20, 2026',t:'Title celebrations and tougher top seats',items:['After a championship is announced you now watch the celebration in 3D at the circuit: donuts, burnouts, figure-eights, a flag lap, fireworks, standing on the car, and team photos for the constructors. It changes every season.','The top teams rarely sign drivers straight from F2 now. They won’t drop an established driver for a junior, but if a seat opens and nobody better is available, they might take the chance.','In career mode, offers from the top teams are harder to get: you need to be clearly better than the driver you would replace.']},
 {id:35,d:'December 20, 2026',t:'Career: you have to earn your contracts',items:['Teams now only offer you a deal if you deserve one. Your own team re-signs you only if you perform and get on with them. Other teams want results, and a good reputation in the paddock.','Disrespect your team or underperform and you can end up with no offers at all. Then you can sit out a season as a free agent and hope someone calls next winter, or retire.']},
 {id:34,d:'December 20, 2026',t:'TV broadcast replays',items:['Replays now open in TV broadcast mode: the camera follows the race like TV would, staying with the leader and cutting to close battles, overtakes and cars in trouble, with captions and a mix of trackside, helicopter and chase shots.','The old TV cameras are still there as Trackside, plus Chase cam and Onboard for following one driver.']},
