@@ -1729,9 +1729,13 @@ function dbInit(){return dbP||(dbP=(async()=>{try{const c=window.claude;if(!c||!
  const r=await Promise.race([Promise.all([c.use('db'),c.use('user')]),new Promise(z=>setTimeout(()=>z(null),10000))]);if(!r||!r[0]||!r[1])return null;
  const uid=await r[1].id();return uid?{db:r[0],uid}:null}catch(e){return null}})())}
 const slotPath=(h,n)=>`data/users/${h.uid}/frl_slot${n}`;
-function csave(){if(!RXW&&typeof rxWarm==='function')RXW=setTimeout(rxWarm,1500);if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js)}catch(e){}
- clearTimeout(saveT);saveT=setTimeout(async()=>{const h=await dbInit();if(h)try{await h.db.doc(slotPath(h,n)).set({json:js,saved:CS.saved})}catch(e){console.warn('Cloud save failed',e)}},400)}
+function csave(){if(!RXW&&typeof rxWarm==='function')RXW=setTimeout(rxWarm,1500);if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js);saveWarn(0)}catch(e){saveWarn(1)}
+ clearTimeout(saveT);saveT=setTimeout(async()=>{const h=await dbInit();if(h)try{await h.db.doc(slotPath(h,n)).set({json:js,saved:CS.saved});if(SAVEW===1)saveWarn(0)}catch(e){console.warn('Cloud save failed',e);if(SAVEW)saveWarn(2)}},400)}
 var NSLOT=10;
+// a banner when progress can't be saved, so it never rolls back without warning
+let SAVEW=0;function saveWarn(k){SAVEW=k;let el=document.getElementById('saveWarn');if(!k){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='saveWarn';el.setAttribute('role','alert');el.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7a1020;color:#fff;border:1px solid #ff2b3f;border-radius:10px;padding:10px 12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.5)';document.body.appendChild(el)}
+ el.innerHTML=`<b>Your progress isn’t being saved.</b> This device’s storage for the game is full. Delete old saves you don’t need from the save slots, then keep playing. <button class="lk" style="color:#fff;text-decoration:underline;margin-left:6px" onclick="this.parentNode.remove()">Hide</button>`}
 async function loadSlots(){const h=await dbInit();
  const out=await Promise.all(Array.from({length:NSLOT},async(_,k)=>{const n=k+1;let a=null,b=null;try{a=JSON.parse(localStorage.getItem('frl-slot-'+n)||'null')}catch(e){}
   if(h)try{const s=await Promise.race([h.db.doc(slotPath(h,n)).get(),new Promise(z=>setTimeout(()=>z(null),8000))]);if(s&&s.exists)b=JSON.parse(s.data().json)}catch(e){}
@@ -3314,20 +3318,28 @@ function rpUIUpd(){const R=RP;if(!R)return;$('#rpTm').textContent=`${rpFmt(R.t)}
 document.addEventListener('click',e=>{if(!RP)return;const b=e.target.closest('#s-rp button');if(!b)return;
  if(b.id==='rpX')return rpClose();if(b.id==='rpPl'){if(RP.t>=RP.dur)RP.t=0;RP.play=!RP.play}
  else if(b.dataset.rsp)RP.sp=+b.dataset.rsp;else if(b.dataset.rcm){RP.cm=b.dataset.rcm;RP.snap=1;if(RP.dir)RP.dir.until=-1}
- else if(b.id==='rpSave'){const ms=rpSave(RP.rp);rpUI();$('#rpMsg').textContent=ms;return}
+ else if(b.id==='rpSave'){b.disabled=true;rpSave(RP.rp).then(ms=>{rpUI();const m=$('#rpMsg');if(m)m.textContent=ms});return}
  rpUIUpd()});
 document.addEventListener('input',e=>{if(!RP)return;if(e.target.id==='rpSl'){RP.t=+e.target.value/10;RP.snap=1;rpUIUpd()}});
 document.addEventListener('change',e=>{if(!RP)return;if(e.target.id==='rpCar'){RP.fol=+e.target.value;RP.idx=null;RP.snap=1;if(RP.cm==='bcast')RP.cm='chase';rpUIUpd()}});
 // ---------- saved replays ----------
 function rpIdx(){try{return JSON.parse(localStorage.getItem('frl-rp-idx')||'[]')}catch(e){return []}}
-function rpSave(rp){const idx=rpIdx();if(idx.some(x=>x.id===rp.meta.id))return 'Already in Saved Replays.';if(idx.length>=12)return 'You have 12 saved replays. Delete one in Saved Replays first.';
- try{localStorage.setItem('frl-rp-'+rp.meta.id,JSON.stringify(rp.d));idx.unshift(rp.meta);localStorage.setItem('frl-rp-idx',JSON.stringify(idx));return 'Saved to Saved Replays.'}catch(e){try{localStorage.removeItem('frl-rp-'+rp.meta.id)}catch(_){}return 'Not enough space on this device. Delete a saved replay first.'}}
-function rpLoad(id){const meta=rpIdx().find(x=>x.id===id);if(!meta)return null;try{const d=JSON.parse(localStorage.getItem('frl-rp-'+id)||'null');return d?{meta,d}:null}catch(e){return null}}
+// replays are big, so they live in IndexedDB (lots of room) instead of localStorage, which career saves need
+let RPDB=null;function rpDb(){if(RPDB)return RPDB;RPDB=new Promise(res=>{try{const q=indexedDB.open('frl',1);q.onupgradeneeded=()=>{q.result.createObjectStore('rp')};q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});return RPDB}
+async function rpPut(id,d){const db=await rpDb();if(!db)throw new Error('no db');await new Promise((ok,no)=>{const t=db.transaction('rp','readwrite');t.objectStore('rp').put(d,id);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+async function rpGet(id){const db=await rpDb();if(!db)return null;return new Promise(ok=>{try{const q=db.transaction('rp').objectStore('rp').get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)}catch(e){ok(null)}})}
+async function rpDel(id){const db=await rpDb();if(!db)return;await new Promise(ok=>{try{const t=db.transaction('rp','readwrite');t.objectStore('rp').delete(id);t.oncomplete=ok;t.onerror=ok}catch(e){ok()}})}
+// move replays saved by older versions out of localStorage
+(async()=>{try{const ks=Object.keys(localStorage).filter(k=>k.startsWith('frl-rp-')&&k!=='frl-rp-idx');if(!ks.length)return;const db=await rpDb();if(!db)return;
+ for(const k of ks){try{const d=JSON.parse(localStorage.getItem(k)||'null');if(d)await rpPut(k.slice(7),d);localStorage.removeItem(k)}catch(e){}}}catch(e){}})();
+async function rpSave(rp){const idx=rpIdx();if(idx.some(x=>x.id===rp.meta.id))return 'Already in Saved Replays.';if(idx.length>=12)return 'You have 12 saved replays. Delete one in Saved Replays first.';
+ try{await rpPut(rp.meta.id,rp.d);idx.unshift(rp.meta);localStorage.setItem('frl-rp-idx',JSON.stringify(idx));return 'Saved to Saved Replays.'}catch(e){try{await rpDel(rp.meta.id)}catch(_){}return 'Not enough space on this device. Delete a saved replay first.'}}
+async function rpLoad(id){const meta=rpIdx().find(x=>x.id===id);if(!meta)return null;let d=await rpGet(id);if(!d){try{d=JSON.parse(localStorage.getItem('frl-rp-'+id)||'null')}catch(e){}}return d?{meta,d}:null}
 function openReplays(){go('rps');renderReplays()}
 function renderReplays(){const L=rpIdx();$('#rpsB').innerHTML=L.length?`<p class="note">Your saved races. Watch them from any driver’s view or the TV cameras, at any speed. Replays are kept on this device.</p><div class="grid2">${L.map(m=>`<div class="card"><h3>${flagImg(m.circ,16)} ${esc(m.title)}</h3><p class="muted" style="margin:0">${esc(m.date)} · ${m.laps} laps · ${m.cars.length} cars${m.win?' · winner '+esc(m.win):''}${m.cars[m.me]?' · you: '+esc(m.cars[m.me].name):''}</p><div class="btns" style="margin-top:8px"><button class="btn" data-rps="w:${m.id}">Watch</button><button class="btn sec" data-rps="d:${m.id}">Delete</button></div></div>`).join('')}</div>`:'<div class="card"><h3>No saved replays</h3><p class="muted">After a race, tap Watch replay on the results screen, then Save replay.</p></div>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rps]');if(!b)return;const [k,id]=b.dataset.rps.split(':');
- if(k==='w'){const rp=rpLoad(id);if(rp)rpOpen(rp,'rps');else{b.textContent='Couldn’t load';}}
- else if(k==='d'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to delete';return}try{localStorage.removeItem('frl-rp-'+id);localStorage.setItem('frl-rp-idx',JSON.stringify(rpIdx().filter(x=>x.id!==id)))}catch(e){}renderReplays()}});
+ if(k==='w'){b.textContent='Loading…';rpLoad(id).then(rp=>{if(rp)rpOpen(rp,'rps');else b.textContent='Couldn’t load'})}
+ else if(k==='d'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to delete';return}try{rpDel(id);localStorage.removeItem('frl-rp-'+id);localStorage.setItem('frl-rp-idx',JSON.stringify(rpIdx().filter(x=>x.id!==id)))}catch(e){}renderReplays()}});
 // ---------- 3D reels ----------
 let RB=null;
 function reel3D(cv,c,t,dt){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!c.f||c.f.length<2||!isFinite(t))return false;const dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
@@ -4384,6 +4396,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:46,d:'December 21, 2026',t:'Save fix',items:['Fixed saves going back to an earlier round. Saved replays were filling the device’s storage, so career saves silently stopped. Replays now use separate, much bigger storage, and existing ones are moved there automatically.','If the game ever can’t save, a red warning now appears at the top of the screen straight away.']},
 {id:45,d:'December 21, 2026',t:'Offseason moves on the menu',items:['The Paddock panel on the main menu now lists every 2016 offseason move, including Erik Svensson’s full statement.']},
 {id:44,d:'December 21, 2026',t:'The official 2016 offseason',items:['Erik Svensson leaves Titan Motorsport for Monarch Racing on a two-year deal. Aiden Park, the 2015 F2 champion, takes his seat at Titan for two years.','Luca Moretti has announced 2016 will be his final season, and he retires at the end of it.','Drew Drinon re-signs with Turbo for two years and Ethan Walker with Velocity Dynamics for one. Diego Morales is left without a seat.','Aiden and Saven Park are now cousins of Ji-hoon Park.','These changes apply to new saves that start in 2016.']},
 {id:43,d:'December 21, 2026',t:'Monaco rewards experience',items:['At Monaco, older drivers with more seasons behind them are faster and make fewer mistakes, in all three series. Young rookies find it much harder there.']},
