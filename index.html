@@ -1094,7 +1094,7 @@ function buildIntro(cfg){const r=race,ci=CIRC[cfg.circ],wxn={dry:'Dry',wet:'Wet'
   if(g[0])rows.push(`On pole, it’s ${g[0].name} for ${tm(g[0])}${g[1]?`, with ${g[1].name} alongside`:''}.`);
   if(g[3])rows.push(`Row two: ${g[2].name} and ${g[3].name}.`);if(g[5])rows.push(`Row three: ${g[4].name} and ${g[5].name}.`);
   const mm=mine.filter(c=>c.g>5);
-  const wt=`Welcome to ${ci[0]}${cfg.career&&!cfg.mp?', round '+(cfg.circ+1)+' of 10':''}. Here’s your starting grid. ${rows.join(' ')}${mm.length?' '+mm.map(c=>`${c.name} lines up in P${c.g+1}.`).join(' '):''} ${wxn==='Dry'?'Conditions are dry.':wxn==='Wet'?'It’s wet out there.':'Rain is expected later on.'}`;say(wt,1);try{annIntroChamp(wt)}catch(e){console.warn(e)}}}
+  const wt=`Welcome to ${ci[0]}${cfg.career&&!cfg.mp?', round '+(cfg.circ+1)+' of 10':''}. Here’s your starting grid. ${rows.join(' ')}${mm.length?' '+mm.map(c=>`${c.name} lines up in P${c.g+1}.`).join(' '):''} ${wxn==='Dry'?'Conditions are dry.':wxn==='Wet'?'It’s wet out there.':'Rain is expected later on.'}${cfg.circ===3&&CS&&(cfg.career||cfg.mgr||cfg.own)?' Monaco rewards experience: the veterans usually shine here.':''}`;say(wt,1);try{annIntroChamp(wt)}catch(e){console.warn(e)}}}
 function annIntroChamp(wt){const Ch=annChamp();if(!Ch)return;const L=[];annPre(Ch,L);if(!L.length)return;
  const st=annSort(Ch,Ch.D).slice(0,3);if(st.length&&!(Ch.r===0)){$('#icB').insertAdjacentHTML('beforeend',`<p style="margin-top:6px"><span class="muted">Championship:</span> ${st.map(([id,p],i)=>`${i+1}. ${esc(annN(id))} ${p}`).join(' · ')}</p>`)}
  if(S.ann==='off')return;RS.chSaid=0;RS.chL=L;const w=x=>x.split(/\s+/).length/2.6;let t0=w(wt)+.5;
@@ -1555,11 +1555,14 @@ function familyAdd(moves){if(Math.random()>.1)return;
  (CS.fam=CS.fam||[]).push([s.id,d.id,lab]);
  moves.push(`Family ties: ${n} (${age}), ${rel} of ${s.n}, enters the junior ladder`)}
 function objFor(){const p=me(),s={teams:teamsOf(p.ser)};const rank=s.teams.slice().sort((a,b)=>CS.teams[b].car-CS.teams[a].car).indexOf(p.team)+1;return {n:p.ser==='FRL'?Math.min(14,rank*2+1):Math.min(9,rank*2)}}
-function entry(d,ser,bonus,comp,quali){if(!d.pnum)ensureNums();const car=CS.teams[d.team].car,n=numOf(d);
- return Object.assign({code:d.id,name:d.n,tag:d.tag,label:n?String(n):d.tag,helm:d.av&&d.av.hc1,helm2:d.av&&d.av.hc2,team:d.team,perf:(.64+car*.004)*SER[ser].scale*(1+(bonus||0)),R:{pac:quali?d.r[2]:d.r[1],ovr:d.r[0]},pers:{agg:d.r[8]/100,def:d.r[7]/100,cons:d.r[4]/100,tyre:d.r[5]/100,wet:d.r[6]/100},player:!!d.player,comp:comp||'M'},teamFactors(d))}
+// Monaco rewards experience: older drivers with more seasons behind them go faster and make fewer mistakes there
+function monExp(d,ser){if(ser&&ser!=='FRL'){let js=0;try{js=jrRec(d.id,'F2').seas.length+jrRec(d.id,'FDL').seas.length}catch(e){}return clamp((d.age-14)/8,0,1)*.5+clamp(js/4,0,1)*.5}const fs=((AT.seas.find(x=>x[0]===d.id)||[0,0])[1])+((d.st&&d.st.s)||0)/10,js=((d.jst&&d.jst.s)||0)/10;return clamp((d.age-20)/12,0,1)*.5+clamp((fs+js*.6)/8,0,1)*.5}
+const isMon=()=>CS&&CS.round===3&&!CS.dp;
+function entry(d,ser,bonus,comp,quali){if(!d.pnum)ensureNums();const car=CS.teams[d.team].car,n=numOf(d),mx=isMon()?monExp(d,ser)-.4:0;
+ return Object.assign({code:d.id,name:d.n,tag:d.tag,label:n?String(n):d.tag,helm:d.av&&d.av.hc1,helm2:d.av&&d.av.hc2,team:d.team,perf:(.64+car*.004)*SER[ser].scale*(1+(bonus||0))*(1+mx*.035),R:{pac:quali?d.r[2]:d.r[1],ovr:d.r[0]},pers:{agg:d.r[8]/100,def:d.r[7]/100,cons:clamp(d.r[4]/100+mx*.3,.3,1),tyre:d.r[5]/100,wet:d.r[6]/100},player:!!d.player,comp:comp||'M'},teamFactors(d))}
 function quickRace(ser,wx){const ds=seriesDrivers(ser),w=wx==='wet'?.8:wx==='mixed'?.4:0;
- const q=ds.map(d=>({d,s:CS.teams[d.team].car*.55+d.r[2]*.45+gauss()*2})).sort((a,b)=>b.s-a.s);
- const rs=q.map((x,i)=>{const d=x.d;return {d,s:CS.teams[d.team].car*.55+d.r[0]*.45+(d.r[6]-75)*.12*w+(ds.length-i)*.3+gauss()*(3+(100-d.r[4])*.08)+gauss()*2.5,dnf:Math.random()<.04?1:0}}).sort((a,b)=>(a.dnf-b.dnf)||(b.s-a.s));
+ const mon=isMon(),me_=d=>mon?(monExp(d,ser)-.4)*16:0,q=ds.map(d=>({d,s:CS.teams[d.team].car*.55+d.r[2]*.45+me_(d)+gauss()*2})).sort((a,b)=>b.s-a.s);
+ const rs=q.map((x,i)=>{const d=x.d;return {d,s:CS.teams[d.team].car*.55+d.r[0]*.45+me_(d)+(d.r[6]-75)*.12*w+(ds.length-i)*.3+gauss()*(3+(100-d.r[4])*.08)+gauss()*2.5,dnf:Math.random()<.04?1:0}}).sort((a,b)=>(a.dnf-b.dnf)||(b.s-a.s));
  return {o:rs.map(x=>[x.d.id,x.d.team,x.dnf]),grid:q.map(x=>x.d.id),pole:q[0].d.id,fl:rs[rnd(Math.min(5,rs.length))].d.id,wx}}
 function standings(ser){const D={},T={},W={},PS=ptsOf(ser);
  for(const rr of CS.res[ser]){if(!rr)continue;rr.o.forEach(([id,t,dnf],i)=>{const p=dnf?0:(PS[i]||0);D[id]=(D[id]||0)+p;T[t]=(T[t]||0)+p;if(i===0&&!dnf)W[id]=(W[id]||0)+1})}
@@ -4361,6 +4364,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:43,d:'December 21, 2026',t:'Monaco rewards experience',items:['At Monaco, older drivers with more seasons behind them are faster and make fewer mistakes, in all three series. Young rookies find it much harder there.']},
 {id:42,d:'December 21, 2026',t:'Corrected junior ages',items:['Ages in the official 2011–2015 F2 and FDL results have been corrected.']},
 {id:41,d:'December 21, 2026',t:'Hall of Fame ceremonies',items:['Every Hall of Fame induction now gets a ceremony before the new season.','FRL inductions are a huge black-tie night: Daniel Cross hosts, a tribute video counts up their career, a former teammate or family member presents, the driver gives an acceptance speech, and the gold plaque is unveiled under falling confetti.','F2 inductions get a dinner with a speech and a plaque. FDL inductions get a small presentation in the paddock.']},
 {id:40,d:'December 21, 2026',t:'3D reels from every league, and junior points fixed',items:['Reels now show really simulated 3D racing from the leagues you aren’t racing in: lights out and the run to turn 1, plus the best passes, lead changes and crashes from the opening laps, with the full field on track.','F2 and FDL now score 15-12-10-8-6-4-3-2-1 for the top 9, with nothing for 10th. FRL is unchanged.']},
