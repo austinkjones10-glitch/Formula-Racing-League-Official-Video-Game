@@ -15,6 +15,15 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 .screen{position:fixed;inset:0;display:none;overflow:auto}.screen.on{display:block}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hofCf{position:absolute;inset:0;pointer-events:none;z-index:0}.hofCf i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:hofFall linear infinite}
+@keyframes hofFall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(560px) rotate(540deg)}}
+.hofBig>*:not(.hofCf),.hofMid>*:not(.hofCf),.hofSm>*:not(.hofCf){position:relative;z-index:1}
+.hofPl{display:flex;gap:12px;align-items:center;border-radius:12px;background:linear-gradient(135deg,#5a4510,#d4af37 45%,#8a6a14);color:#1b1404;padding:12px 14px;box-shadow:0 6px 24px rgba(212,175,55,.35)}
+.hofPl{text-align:left}.hofPl b{color:#1b1404!important;font:800 18px Saira,sans-serif}.hofPl.big b{font-size:22px}.hofPl span{font-size:13px;color:#2e2206!important;opacity:1}.hofPl .hofIni{width:52px;height:52px;border-radius:50%;background:#1b1404;color:#d4af37;display:grid;place-items:center;font:800 18px Saira,sans-serif;flex:none}
+.hofPl.big{padding:18px;animation:hofGlow 2.4s ease-in-out infinite}.hofPl.big .hofIni{width:70px;height:70px;font-size:24px}.hofPl.sm{padding:8px 12px}.hofPl.sm .hofIni{width:40px;height:40px;font-size:15px}
+@keyframes hofGlow{50%{box-shadow:0 6px 40px rgba(212,175,55,.7)}}
+.hofN{font:800 28px Saira,sans-serif;color:#d4af37}
+@media (prefers-reduced-motion:reduce){.hofCf{display:none}.hofPl.big{animation:none}}
 </style></head><body>
 <canvas id="gl"></canvas>
 
@@ -1534,7 +1543,7 @@ const hofWait=sc=>sc>=120?1:sc>=70?2:3;
 function hofCheck(){CS.hof=CS.hof||[];const cls=CS.season+1,done=new Set(CS.hof.map(h=>h.id).concat(['AB','MA']));
  const cands=Object.entries(RETY).map(([id,y])=>({id,y})).concat(Object.values(CS.drv).filter(d=>d.ser==='RET'&&d.retY&&!d.player).map(d=>({id:d.id,y:d.retY})));
  for(const c of cands){if(done.has(c.id))continue;done.add(c.id);const t=careerTot(c.id),sc=hofScore(t);if(sc<40||cls-c.y<hofWait(sc))continue;
-  CS.hof.push({id:c.id,y:cls,n:nmC(c.id)});addNews(`${nmC(c.id)} is inducted into the Hall of Fame, class of ${cls}`,'hof',`${t.t} championship${t.t===1?'':'s'}, ${t.w} win${t.w===1?'':'s'}, ${t.p} podium${t.p===1?'':'s'} and ${t.pts} points. Retired in ${c.y}.`)}
+  CS.hof.push({id:c.id,y:cls,n:nmC(c.id)});(CS.hofQ=CS.hofQ||[]).push({lv:'FRL',id:c.id,y:cls,n:nmC(c.id)});addNews(`${nmC(c.id)} is inducted into the Hall of Fame, class of ${cls}`,'hof',`${t.t} championship${t.t===1?'':'s'}, ${t.w} win${t.w===1?'':'s'}, ${t.p} podium${t.p===1?'':'s'} and ${t.pts} points. Retired in ${c.y}.`)}
  jhofCheck(cls)}
 function familyAdd(moves){if(Math.random()>.1)return;
  const seen=new Set(),src=Object.values(CS.drv).filter(d=>d.id!=='AB'&&!d.gen&&!d.player&&(d.ser==='FRL'||d.ser==='RET')&&d.age>=22).map(d=>({id:d.id,n:d.n,nat:d.nat,age:d.age})).concat(RET.map(r=>({id:r[0],n:nm(r[0]),nat:NAT[r[0]],age:CS.season-r[1]}))).filter(x=>!seen.has(x.id)&&seen.add(x.id));
@@ -1784,7 +1793,7 @@ $('#newBack').onclick=()=>openCareer();
 
 // ---------- hub ----------
 const HT=[['msg','Messages'],['life','Life'],['soc','Social'],['pod','Podcast'],['ppl','People'],['news','News'],['stand','Standings'],['cal','Calendar'],['drv','Your driver'],['pad','Paddock'],['rec','Records'],['lh','League history'],['hof','Hall of Fame']];
-function openHub(){TMY=CS&&CS.hy||0;if(CS)setPTS(CS.season);if(CS.mode==='mgr')return openMgr();renderHub();go('hub');if(needCer())preSeason(()=>{renderHub()})}
+function openHub(){TMY=CS&&CS.hy||0;if(CS)setPTS(CS.season);if(CS.mode==='mgr')return openMgr();renderHub();go('hub');hofThen(()=>{if(needCer())preSeason(()=>{renderHub()})})}
 function renderHub(){const p=me(),T=TEAMS[p.team],sd=standings(p.ser),pos=sd.d.findIndex(x=>x[0]===p.id)+1,pts=(sd.d.find(x=>x[0]===p.id)||[0,0])[1],mate=teamDrivers(p.team).find(d=>d.id!==p.id),ci=CIRC[CS.round];
  hubSer=hubSer||p.ser;$('#hubT').textContent=`${CS.season} season`;
  $('#hubB').innerHTML=`<div class="grid2"><div class="card"><div class="pc">${faceAv(p.av,p.team)}<div><h3>${numOf(p)?'#'+numOf(p)+' ':''}${esc(p.n)}</h3><p class="muted" style="margin:2px 0">${esc(T.n)} · ${sName(p.ser)} · age ${p.age} · overall ${ovr(p)}</p><p class="muted" style="margin:2px 0">Contract: ${p.ser==='FRL'?(p.con?(p.con+1)+' seasons left':'final season'):'renewed each season'} · morale ${Math.round(CS.morale)} · media standing ${Math.round(CS.rep)}</p></div></div>
@@ -2048,6 +2057,51 @@ function preSeason(cb){const y=CS.season,L=ajSpeech(),mgr=CS.mode==='mgr',txt=L.
   const n=$('#psN');if(n)n.onclick=()=>{if(pg>=2){try{ANN.t&&ANN.t.stop()}catch(e){}$('#iv').classList.remove('on');CS.cer=y;addNews(`Austin Jones opens the ${y} season at the pre-season ceremony`,'paddock',L[L.length-1]);csave();cb();return}pg=1;show()};
   const l=$('#psL');if(l)l.onclick=()=>{try{ANN.t.speak(txt,{voice:'rounded'}).catch(()=>{l.textContent='Couldn’t play the voice'})}catch(e){}};
   $$('#ivB [data-ps]').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.ps];try{o[2]()}catch(e){}pg=2+(+b.dataset.ps);show()})};
+ $('#ivB').onclick=null;$('#iv').classList.add('on');show()}
+// ---------- Hall of Fame induction ceremonies: huge for the FRL, medium for F2, small for FDL ----------
+function hofCareer(id){const d=CS.drv[id],tot=careerTot(id),ty=[],teams=[],mates={};let seas=(AT.seas.find(x=>x[0]===id)||[0,0])[1]+((d&&d.st&&d.st.s)?Math.round(d.st.s/10):0);
+ for(const y in H){const h=H[y],me_=h.d.find(x=>x[0]===id);if(!me_)continue;if(h.d[0][0]===id)ty.push(+y);if(!teams.includes(me_[1]))teams.push(me_[1]);h.d.forEach(x=>{if(x[0]!==id&&x[1]===me_[1])mates[x[0]]=(mates[x[0]]||0)+1})}
+ for(const r of CS.past||[]){const F=r.FRL;if(!F)continue;const me_=F.d.find(x=>x[0]===id);if(!me_)continue;if(F.d[0][0]===id)ty.push(r.y);if(me_[2]&&!teams.includes(me_[2]))teams.push(me_[2]);F.d.forEach(x=>{if(x[0]!==id&&x[2]===me_[2])mates[x[0]]=(mates[x[0]]||0)+1})}
+ const mate=Object.entries(mates).sort((a,b)=>b[1]-a[1])[0];return Object.assign({},tot,{ty,teams,mate:mate?mate[0]:null,seas:seas||teams.length})}
+const hofTn=t=>t==='CAB'?'Cheese and Brawn':tn(t);
+function hofFace(id,big){const d=CS.drv[id],sz=big?96:64;return `<div style="width:${sz}px;height:${sz}px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px #d4af37">${faceAv(d&&d.av,(d&&d.team)||'SDR',nmC(id))}</div>`}
+function hofPlaque(h,size){const big=size==='FRL',mid=size==='F2',ini=h.n.split(' ').map(w=>w[0]).join('').slice(0,3);
+ return `<div class="hofPl ${big?'big':mid?'mid':'sm'}"><div class="hofIni">${esc(ini)}</div><div><b>${esc(h.n)}</b><br><span>${esc(h.lv==='FRL'?'Formula Racing League':sName(h.lv))} Hall of Fame · Class of ${h.y}</span></div></div>`}
+function hofConfetti(n){let h='<div class="hofCf" aria-hidden="true">';for(let i=0;i<n;i++)h+=`<i style="left:${Math.random()*100}%;background:${['#d4af37','#fff','#ff2b3f','#5ec8ff','#f5d76e'][i%5]};animation-delay:${(Math.random()*2.5).toFixed(2)}s;animation-duration:${(2.2+Math.random()*1.8).toFixed(2)}s"></i>`;return h+'</div>'}
+function hofPages(h){const id=h.id,n=h.n,first=n.split(' ')[0],y=h.y;
+ if(h.lv==='FDL'){const R=jrRec(id,'FDL');return [{t:`FDL Hall of Fame · Class of ${y}`,b:`<p class="muted" style="margin:0 0 10px">A small presentation in the FDL paddock before the first junior race of ${y}.</p><div class="pc" style="margin:6px 0">${hofFace(id)}<div><b>${esc(n)}</b><br><span class="muted">${R.t} FDL title${R.t===1?'':'s'} · ${R.seas.length} season${R.seas.length===1?'':'s'}${R.pod?` · ${R.pod} podium${R.pod===1?'':'s'}`:''}</span></div></div>`,
+  say:`Daniel Cross hands ${first} a small plaque in front of the junior teams. "${R.t?`Every great career starts somewhere. Yours started with ${R.t>1?R.t+' titles':'a title'} right here in FDL.`:`Some drivers make this series better just by being in it. You were one of them.`} Welcome to the FDL Hall of Fame."`,
+  after:`${first} smiles, shakes hands with the young drivers lined up behind, and poses for a quick photo with the plaque.`,plaque:1,cf:12}]}
+ if(h.lv==='F2'){const R=jrRec(id,'F2'),ty=R.seas.filter(x=>x.p===1).map(x=>x.y);return [
+  {t:`F2 Hall of Fame · Class of ${y}`,b:`<p class="muted" style="margin:0 0 10px">A dinner at the paddock club, with every F2 and FDL team, their drivers, and the FRL team principals.</p><div class="pc" style="margin:6px 0">${hofFace(id)}<div><b>${esc(n)}</b><br><span class="muted">${R.t} F2 title${R.t===1?'':'s'}${ty.length?' ('+ty.join(', ')+')':''} · ${R.seas.length} F2 season${R.seas.length===1?'':'s'}${R.w?` · ${R.w} win${R.w===1?'':'s'}`:''}${R.pod?` · ${R.pod} podium${R.pod===1?'':'s'}`:''}</span></div></div>`,
+   say:`Daniel Cross takes the microphone: "This series is where drivers prove they belong in the Formula Racing League. ${first} did more than prove it. ${R.t?`${R.t>1?R.t+' championships':'A championship'} in F2, and a standard every junior since has had to chase.`:`Race after race at the front, and a standard every junior since has had to chase.`} Please welcome, into the F2 Hall of Fame, ${n}!"`},
+  {t:'The speech',b:'',say:`${first} steps up: "When I was in F2, all I wanted was to get out of it and into the FRL. Standing here now, I realise these were some of the best years I had. Thank you to my team, my mechanics, and my family, who drove me to every race. And to the kids in this room: enjoy it. It goes fast."`,after:'The room stands and applauds as the plaque is unveiled.',plaque:1,cf:28}]}
+ // FRL: the big night
+ const C=hofCareer(id),pres=(()=>{const fam=famLinks().filter(x=>x[0]===id||x[1]===id).map(x=>x[0]===id?x[1]:x[0]).find(o=>CS.drv[o]||P[o]||o==='X_WJ'||o==='X_AJ'||o==='X_DC');if(fam)return {id:fam,n:nmC(fam),why:`${famRole(id,famLinks().find(x=>(x[0]===id&&x[1]===fam)||(x[1]===id&&x[0]===fam)))}`};if(C.mate)return {id:C.mate,n:nmC(C.mate),why:'former teammate'};return {id:null,n:'Austin Jones',why:'league owner'}})();
+ const hof=(CS.hof||[]).filter(x=>x.id!==id).slice(-4).map(x=>x.n),champs=[...new Set(Object.values(H).map(h=>h.d[0][0]).concat((CS.past||[]).map(r=>r.FRL&&r.FRL.d[0]&&r.FRL.d[0][0]).filter(Boolean)))].filter(x=>x!==id).slice(0,5).map(nmC);
+ const tl=C.ty.length?`${C.ty.length} championship${C.ty.length===1?'':'s'} (${C.ty.sort((a,b)=>a-b).join(', ')})`:'no championships, but the respect of everyone who raced against them',tms=C.teams.map(hofTn).join(', ');
+ const stat=(v,l)=>`<div style="text-align:center;flex:1;min-width:70px"><div class="hofN" data-to="${v}">0</div><div class="muted" style="font-size:12px">${l}</div></div>`;
+ return [
+  {t:`Formula Racing League Hall of Fame · Class of ${y}`,b:`<p style="margin:0 0 8px">Black tie, gold lights, and the whole league in one room. Every FRL team, every principal, the F2 and FDL grids, and the legends of the sport are here for the biggest night of the winter.</p>${hof.length||champs.length?`<p class="muted" style="margin:0 0 6px">In the front rows: ${esc([...new Set(hof.concat(champs))].slice(0,6).join(', '))}.</p>`:''}<p class="muted" style="margin:0">Hosted by Daniel Cross. League owner Austin Jones and Wyatt Jones are at the head table.</p>`,
+   say:`Daniel Cross walks out to the stage: "Ladies and gentlemen, welcome to the Formula Racing League Hall of Fame. Tonight we honour one of the greatest drivers this league has ever seen. Please, take your seats. The lights are going down."`,cf:0},
+  {t:'The tribute video',b:`<div class="pc" style="margin:4px 0 12px;justify-content:center">${hofFace(id,1)}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">${stat(C.t,'Titles')}${stat(C.w,'Wins')}${stat(C.p,'Podiums')}${stat(C.pts,'Points')}${stat(C.seas,'Seasons')}</div><p class="muted" style="margin:0">Raced for ${esc(tms||'the FRL')}.</p>`,
+   say:`The screens light up with ${first}'s career: ${tl}, ${C.w} race win${C.w===1?'':'s'}, ${C.p} podium${C.p===1?'':'s'}. The first win. The crashes. The title-deciding laps. The room watches in silence, then roars as the video ends.`,count:1},
+  {t:'The presentation',b:`<div class="pc" style="margin:4px 0 8px">${pres.id?hofFace(pres.id):`<div style="width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none">${faceAv(null,'SDR','Austin Jones')}</div>`}<div><b>${esc(pres.n)}</b><br><span class="muted">${esc(pres.why)}</span></div></div>`,
+   say:`${pres.n} presents the award: "${pres.why==='former teammate'?`I spent more seasons than I can count on the other side of the garage from ${first}. Every lap I did, I knew they could do it faster, and it made me better.`:pres.why==='league owner'?`When I started this league, I dreamed of drivers like ${first}: fast, fearless, and fair. You gave this league some of its greatest days.`:`I’ve known ${first} longer than anyone in this room. I watched the karting, the junior years, and every single race in the FRL. I couldn’t be prouder.`} ${C.ty.length?`${C.ty.length>1?C.ty.length+' titles':'A world-class title'}, ${C.w} wins,`:`${C.w} wins, ${C.p} podiums,`} and a legacy that will outlast all of us. It is my honour to welcome ${n} into the Hall of Fame."`},
+  {t:'The acceptance speech',b:`<div class="pc" style="margin:4px 0 8px">${hofFace(id,1)}<div><b>${esc(n)}</b><br><span class="muted">Class of ${y}</span></div></div>`,
+   say:`${first} takes the stage to a standing ovation: "Wow. Okay. Give me a second. ... I never thought I'd be standing up here. To ${tms?C.teams.map(hofTn).slice(0,2).join(' and '):'my teams'}: thank you for giving me a car and believing in me. To every mechanic who worked through the night: this is yours too. ${C.mate?`To ${nmC(C.mate)}, my teammate: you pushed me harder than anyone. `:''}To Austin, for building this league. And to the fans: you were there in the rain, in the heat, every single time. Thank you. This is the greatest honour of my life."`},
+  {t:'The unveiling',b:'',say:`The curtain drops. ${n}'s plaque is unveiled on the Hall of Fame wall, the room rises for a standing ovation, and gold confetti falls from the ceiling. Fireworks light up the sky outside.`,plaque:1,cf:70}]}
+let HOFQ_RUN=0;
+function hofThen(cb){const Q=(CS&&CS.hofQ)||[];if(!Q.length||HOFQ_RUN){cb();return}HOFQ_RUN=1;const order={FDL:0,F2:1,FRL:2};Q.sort((a,b)=>order[a.lv]-order[b.lv]||a.y-b.y);
+ const next=()=>{const h=CS.hofQ.shift();csave();if(!h){HOFQ_RUN=0;$('#iv').classList.remove('on');cb();return}hofCer(h,next)};next()}
+function hofCer(h,done){let pages;try{pages=hofPages(h)}catch(e){console.warn(e);done();return}let pg=0;const lv=h.lv,tag=lv==='FRL'?'hofBig':lv==='F2'?'hofMid':'hofSm';
+ const show=()=>{const P_=pages[pg],last=pg===pages.length-1;$('#ivB').innerHTML=`<div class="${tag}" style="position:relative;overflow:hidden">${P_.cf?hofConfetti(P_.cf):''}
+  <p style="margin:0;color:#d4af37;font:800 12px Saira,sans-serif;letter-spacing:.08em">${lv==='FRL'?'HALL OF FAME INDUCTION':lv==='F2'?'F2 HALL OF FAME':'FDL HALL OF FAME'}${pages.length>1?` · ${pg+1} of ${pages.length}`:''}</p><h3 style="margin:4px 0 10px">${esc(P_.t)}</h3>${P_.b}
+  ${P_.say?`<p style="margin:10px 0 0">${esc(P_.say)}</p>`:''}${P_.plaque?`<div style="margin:14px 0 4px">${hofPlaque(h,lv)}</div>`:''}${P_.after?`<p class="muted" style="margin:8px 0 0">${esc(P_.after)}</p>`:''}
+  <div class="btns" style="margin-top:14px"><button class="btn" id="hofN">${last?'Continue':'Next'}</button>${P_.say?'<button class="btn sec" id="hofL">Listen</button>':''}</div></div>`;
+  if(P_.count)$$('#ivB .hofN').forEach(el=>{const to=+el.dataset.to,t0=performance.now(),tick=()=>{const k=Math.min(1,(performance.now()-t0)/1600);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1&&el.isConnected)requestAnimationFrame(tick)};tick()});
+  $('#hofN').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}if(last){done();return}pg++;show()};
+  const l=$('#hofL');if(l)l.onclick=()=>{try{ANN.t.speak(P_.say,{voice:'rounded'}).catch(()=>{l.textContent='Couldn’t play the voice'})}catch(e){try{const u=new SpeechSynthesisUtterance(P_.say);speechSynthesis.speak(u)}catch(e2){}}}};
  $('#ivB').onclick=null;$('#iv').classList.add('on');show()}
 function needCer(){return CS&&CS.round===0&&!CS.off&&!CS.sacked&&!CS.retired&&CS.cer!==CS.season&&(CS.mode!=='mgr'||teamDrivers(CS.my).length>=2)}
 
@@ -2673,7 +2727,7 @@ function jhofCheck(cls){CS.jhof=CS.jhof||{F2:[],FDL:[]};
   for(const d of Object.values(CS.drv))if((d.hist||[]).some(h=>h.s===ser))ids.add(d.id);
   for(const id of ids){if(done.has(id))continue;const d=CS.drv[id];if(d&&(d.ser===ser||(d.ser==='FA'&&d.fs===ser)))continue;
    const R=jrRec(id,ser),sc=jrScore(R);if(sc<42||!R.last||cls-R.last<(sc>=80?1:2))continue;
-   CS.jhof[ser].push({id,y:cls,n:nmC(id)});addNews(`${nmC(id)} enters the ${sName(ser)} Hall of Fame, class of ${cls}`,'hof',`${R.t} ${sName(ser)} title${R.t===1?'':'s'} in ${R.seas.length} season${R.seas.length===1?'':'s'}${R.w?`, ${R.w} win${R.w===1?'':'s'} since 2016`:''}.`)}}}
+   CS.jhof[ser].push({id,y:cls,n:nmC(id)});(CS.hofQ=CS.hofQ||[]).push({lv:ser,id,y:cls,n:nmC(id)});addNews(`${nmC(id)} enters the ${sName(ser)} Hall of Fame, class of ${cls}`,'hof',`${R.t} ${sName(ser)} title${R.t===1?'':'s'} in ${R.seas.length} season${R.seas.length===1?'':'s'}${R.w?`, ${R.w} win${R.w===1?'':'s'} since 2016`:''}.`)}}}
 function jhofCards(ser){const L=(CS.jhof&&CS.jhof[ser])||[];
  return `<p class="note">${sName(ser)} legends: drivers who dominated the ${ser==='F2'?'last step before the FRL':'first rung of the ladder'}. Inducted after they leave the series, usually one or two years later.</p>${L.length?`<div class="grid2">${L.map(h=>{const R=jrRec(h.id,ser);return `<div class="card hof"><div class="plaque">${esc(h.n.split(' ').map(w=>w[0]).join('').slice(0,3))}</div><div><h3>${pl(h.id,h.n)}</h3><p class="muted" style="margin:2px 0">Class of ${h.y} · ${R.seas.length} ${sName(ser)} season${R.seas.length===1?'':'s'} (${R.seas.map(x=>x.y).sort().join(', ')})</p><div class="big"><div><b>${R.t}</b><span>Titles</span></div><div><b>P${R.best}</b><span>Best finish</span></div><div><b>${R.w}</b><span>Wins*</span></div><div><b>${R.pod}</b><span>Podiums*</span></div></div></div></div>`}).join('')}</div><p class="note">*Race-by-race wins and podiums are counted from 2016; earlier junior seasons only have final standings.</p>`:`<div class="card"><p class="muted" style="margin:0">No one has been inducted yet. New classes are chosen at the end of every season.</p></div>`}`}
 
@@ -2958,7 +3012,7 @@ function newOwner(F){CS.mode='own';CS.pid=null;CS.laps=5;CS.diff='n';CS.frlT=CS.
  addNews(`Austin Jones sells the Formula Racing League to ${CS.owner.n}`,'market',`${CS.owner.n}, ${CS.owner.age}, a ${OBG[F.bg][0].toLowerCase()} from ${F.nat}, takes control of the league Austin Jones founded in 2007.`);
  csave();openOwn()}
 function openOwn(){regOwnTeams();TMY=0;setPTS(CS.season);OTAB=OTAB||'ov';renderOwn();go('hub');
- if(CS.annc){CS.annc=0;csave();ownAnnounce(()=>{if(ownNeedSpeech())ownSpeech()})}else if(ownNeedSpeech())ownSpeech()}
+ hofThen(()=>{if(CS.annc){CS.annc=0;csave();ownAnnounce(()=>{if(ownNeedSpeech())ownSpeech()})}else if(ownNeedSpeech())ownSpeech()})}
 const ownNeedSpeech=()=>CS.mode==='own'&&CS.round===0&&!CS.off&&!CS.over&&CS.cer!==CS.season;
 function ownAnnounce(cb){const o=CS.owner,f=oFirst();
  $('#ivB').onclick=null;$('#ivB').innerHTML=`<p style="margin:0"><span class="dcb"><i>DC</i>Daniel Cross</span> <b style="color:var(--acc)">BREAKING</b></p><h3 style="margin:8px 0">Austin Jones sells the Formula Racing League</h3>
@@ -3464,7 +3518,7 @@ function negotiate(id){const d=CS.drv[id],own=d.team===CS.my&&d.ser===MS(),dem=d
  $('#ivB').onclick=null;$('#iv').classList.add('on')}
 // ---------- hub ----------
 const MT=[['ov','Overview'],['drv','Drivers'],['car','Car'],['fac','Facilities & staff'],['fin','Finances'],['tps','Team principals'],['stand','Standings'],['cal','Calendar'],['news','News'],['hist','Team history'],['lh','League history'],['hof','Hall of Fame'],['pod','Podcast']];
-function openMgr(){TMY=CS&&CS.hy||0;if(CS&&CS.mode==='mgr'){tpInit();tpRep()}if(CS)setPTS(CS.season);renderMgr();go('hub');if(needCer())preSeason(()=>{renderMgr()})}
+function openMgr(){TMY=CS&&CS.hy||0;if(CS&&CS.mode==='mgr'){tpInit();tpRep()}if(CS)setPTS(CS.season);renderMgr();go('hub');hofThen(()=>{if(needCer())preSeason(()=>{renderMgr()})})}
 function renderMgr(){const t=CS.my,T=myT(),ds=teamDrivers(t),sd=standings(MS()),pos=sd.t.findIndex(x=>x[0]===t)+1,ci=CIRC[CS.round];
  $('#hubT').textContent=`${tn(t)}${MS()!=='FRL'?' ('+sName(MS())+')':''} · ${CS.season}`;
  let next;
@@ -4307,6 +4361,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:41,d:'December 21, 2026',t:'Hall of Fame ceremonies',items:['Every Hall of Fame induction now gets a ceremony before the new season.','FRL inductions are a huge black-tie night: Daniel Cross hosts, a tribute video counts up their career, a former teammate or family member presents, the driver gives an acceptance speech, and the gold plaque is unveiled under falling confetti.','F2 inductions get a dinner with a speech and a plaque. FDL inductions get a small presentation in the paddock.']},
 {id:40,d:'December 21, 2026',t:'3D reels from every league, and junior points fixed',items:['Reels now show really simulated 3D racing from the leagues you aren’t racing in: lights out and the run to turn 1, plus the best passes, lead changes and crashes from the opening laps, with the full field on track.','F2 and FDL now score 15-12-10-8-6-4-3-2-1 for the top 9, with nothing for 10th. FRL is unchanged.']},
 {id:39,d:'December 21, 2026',t:'League history: everything',items:['League history in every save now has five sections: Seasons, F2 & FDL, All-time drivers, Teams and Records. It covers the official history and every season played in that save.','Seasons show full standings, wins and podiums. F2 & FDL show every junior season, official and from your save.','All-time drivers covers titles, wins, podiums, points, seasons, win rate and junior titles. Teams shows team totals and every title by year. Records has the most dominant seasons, closest title fights, youngest and oldest champions and more.','From now on, every finished season also keeps its race-by-race winners, podiums and poles.']},
 {id:38,d:'December 21, 2026',t:'Official 2015 F2 and FDL results',items:['The 2015 F2 and FDL standings are now in History, with team standings, wins and podiums. Aiden Park is the 2015 F2 champion and Arjun Mehta the 2015 FDL champion.','Time machine careers that start in 2015 use the real 2015 junior line-ups.']},
