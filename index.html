@@ -1453,7 +1453,7 @@ const SKINS=[['Very fair','#f6e0d2'],['Fair','#f1d2bd'],['Light','#ecc9a8'],['Li
 const HAIRCOL=[['Black','#121212'],['Dark brown','#3a2416'],['Brown','#6b4428'],['Light brown','#8a6542'],['Auburn','#a4502a'],['Red','#b5401f'],['Blonde','#e3c26a'],['Dirty blonde','#b8955a'],['Ash brown','#857b6e'],['Grey','#9a9a9a']];
 const HSTY=[['short','Short'],['buzz','Buzz cut'],['wavy','Wavy'],['curly','Curly'],['straight','Straight'],['fringe','Fringe over the forehead'],['medium','Medium length'],['textured','Textured'],['messy','Messy layered']];
 const EYES=[['Brown','#4a2d17'],['Dark brown','#2e1d10'],['Hazel','#8a7140'],['Green','#4f8a5a'],['Blue','#3d7cc9'],['Grey','#9aa6b1'],['Blue-green','#5f9c8a']];
-const PTS=SCORING.C.p.slice();
+const PTS=SCORING.C.p.slice(),JPTS=[15,12,10,8,6,4,3,2,1,0],ptsOf=ser=>ser==='F2'||ser==='FDL'?JPTS:PTS;
 let CS=null,SLOT=1,SLOTS=[],NEWF=null,hubTab='news',hubSer=null;
 const rnd=n=>Math.floor(Math.random()*n);
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
@@ -1551,14 +1551,14 @@ function entry(d,ser,bonus,comp,quali){if(!d.pnum)ensureNums();const car=CS.team
 function quickRace(ser,wx){const ds=seriesDrivers(ser),w=wx==='wet'?.8:wx==='mixed'?.4:0;
  const q=ds.map(d=>({d,s:CS.teams[d.team].car*.55+d.r[2]*.45+gauss()*2})).sort((a,b)=>b.s-a.s);
  const rs=q.map((x,i)=>{const d=x.d;return {d,s:CS.teams[d.team].car*.55+d.r[0]*.45+(d.r[6]-75)*.12*w+(ds.length-i)*.3+gauss()*(3+(100-d.r[4])*.08)+gauss()*2.5,dnf:Math.random()<.04?1:0}}).sort((a,b)=>(a.dnf-b.dnf)||(b.s-a.s));
- return {o:rs.map(x=>[x.d.id,x.d.team,x.dnf]),pole:q[0].d.id,fl:rs[rnd(Math.min(5,rs.length))].d.id,wx}}
-function standings(ser){const D={},T={},W={};
- for(const rr of CS.res[ser]){if(!rr)continue;rr.o.forEach(([id,t,dnf],i)=>{const p=dnf?0:(PTS[i]||0);D[id]=(D[id]||0)+p;T[t]=(T[t]||0)+p;if(i===0&&!dnf)W[id]=(W[id]||0)+1})}
+ return {o:rs.map(x=>[x.d.id,x.d.team,x.dnf]),grid:q.map(x=>x.d.id),pole:q[0].d.id,fl:rs[rnd(Math.min(5,rs.length))].d.id,wx}}
+function standings(ser){const D={},T={},W={},PS=ptsOf(ser);
+ for(const rr of CS.res[ser]){if(!rr)continue;rr.o.forEach(([id,t,dnf],i)=>{const p=dnf?0:(PS[i]||0);D[id]=(D[id]||0)+p;T[t]=(T[t]||0)+p;if(i===0&&!dnf)W[id]=(W[id]||0)+1})}
  for(const d of seriesDrivers(ser))D[d.id]=D[d.id]||0;for(const t of teamsOf(ser))T[t]=T[t]||0;
  return {d:Object.entries(D).sort((a,b)=>b[1]-a[1]||(W[b[0]]||0)-(W[a[0]]||0)),t:Object.entries(T).sort((a,b)=>b[1]-a[1])}}
 function applyResult(ser,rr){
  rr.o.forEach(([id,t,dnf],i)=>{const d=CS.drv[id];if(!d)return;if(ser!=='FRL'){d.sst=d.sst||{};const q=d.sst[ser]=d.sst[ser]||{w:0,p:0};if(!dnf){if(i<3)q.p++;if(!i)q.w++}}const S_=ser==='FRL'?d.st:(d.jst=d.jst||{s:0,w:0,p:0,pts:0,pol:0,t:0});S_.s++;
-  if(!dnf){S_.pts+=PTS[i]||0;if(i<3)S_.p++;if(i===0)S_.w++}
+  if(!dnf){S_.pts+=ptsOf(ser)[i]||0;if(i<3)S_.p++;if(i===0)S_.w++}
   if(d.age<28&&!dnf&&d.r[0]<d.pot){const g=.06+(i<5?.06:0);for(let k=0;k<8;k++)d.r[k]=Math.min(99,d.r[k]+g)}});
  const pd=CS.drv[rr.pole];if(pd)(ser==='FRL'?pd.st:(pd.jst=pd.jst||{s:0,w:0,p:0,pts:0,pol:0,t:0})).pol++}
 function newsFor(ser,rr){const ci=CIRC[CS.round][0],f=rr.o.find(x=>!x[2]);if(!f)return;const w=CS.drv[f[0]];if(!w)return;
@@ -1697,7 +1697,7 @@ function dbInit(){return dbP||(dbP=(async()=>{try{const c=window.claude;if(!c||!
  const r=await Promise.race([Promise.all([c.use('db'),c.use('user')]),new Promise(z=>setTimeout(()=>z(null),10000))]);if(!r||!r[0]||!r[1])return null;
  const uid=await r[1].id();return uid?{db:r[0],uid}:null}catch(e){return null}})())}
 const slotPath=(h,n)=>`data/users/${h.uid}/frl_slot${n}`;
-function csave(){if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js)}catch(e){}
+function csave(){if(!RXW&&typeof rxWarm==='function')RXW=setTimeout(rxWarm,1500);if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js)}catch(e){}
  clearTimeout(saveT);saveT=setTimeout(async()=>{const h=await dbInit();if(h)try{await h.db.doc(slotPath(h,n)).set({json:js,saved:CS.saved})}catch(e){console.warn('Cloud save failed',e)}},400)}
 var NSLOT=10;
 async function loadSlots(){const h=await dbInit();
@@ -1965,7 +1965,7 @@ function afterRace(res){const p=me(),ser=p.ser,r=CS.round,ci=CIRC[r][0],w=CS.wk;
  if(dnf)addNews(`Retirement for ${p.n} in ${ci}`,'race');
  lifePost(rr);if(CS.train){const tr=TRN.find(x=>x[0]===CS.train);if(tr&&p.r[tr[2]]<p.pot+6)p.r[tr[2]]=Math.min(99,p.r[tr[2]]+.08)}if(mate){const rl=relOf(mate.id);if(rl<-40)CS.morale=clamp(CS.morale-1);if(rl>40)CS.morale=clamp(CS.morale+.5)}hubTab=unread()?'msg':hubTab;
  const gs0=w.grid.indexOf(p.id)+1;CS.round++;CS.wk=null;csave();
- interview(pos,dnf,`${ci}: ${dnf?'retired':'finished P'+pos}${!dnf&&PTS[k]?' · +'+PTS[k]+' points':''}`,()=>{if(CS.round>=10){seasonEnd();renderOff();go('off')}else openHub()},{rr,mate,gs:gs0},1)}
+ interview(pos,dnf,`${ci}: ${dnf?'retired':'finished P'+pos}${!dnf&&ptsOf(ser)[k]?' · +'+ptsOf(ser)[k]+' points':''}`,()=>{if(CS.round>=10){seasonEnd();renderOff();go('off')}else openHub()},{rr,mate,gs:gs0},1)}
 // ---------- interviews & media personality ----------
 const OUTLETS=['FRL TV','Paddock Pass','Grid Weekly','Apex Radio','The Pit Lane Podcast','Motorsport Today'];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -2490,10 +2490,41 @@ function simClip(ci,ids,kind,seed){const T=trkOf(ci),N=T.N;let sd=seed||1;const 
    if(kind==='battle'&&k===0)dv=Math.sin(t/9)*1.6;c.s+=(vb+dv)*.1;row.push(...pos(c.s,lat))});F.push(row)}
  const cars=ids.map(id=>{const d=CS.drv[id],T_=TEAMS[d&&d.team]||{};return {tag:d?d.tag:'???',c1:T_.c1||'#ccc',c2:T_.c2||'#333',n:d?numOf(d)||'':''}});
  return {real:0,circ:ci,cars,fc:0,f:F}}
+// ---------- 3D reels from the other leagues: the opening of each race, really simulated ----------
+const RXC={};
+function simReels(ser,y,r,rr){const k=`${SLOT}|${y}|${r}|${ser}`;if(RXC[k])return RXC[k];const out=[];RXC[k]=out;
+ try{const T=getT(r),tm={};rr.o.forEach(([id,t])=>tm[id]=t);
+  const ids=(rr.grid||[rr.pole].concat(rr.o.map(x=>x[0]).filter(id=>id!==rr.pole))).filter(id=>CS.drv[id]&&tm[id]&&CS.teams[tm[id]]);if(ids.length<4)return out;
+  const wx=rr.wx==='wet'?'wet':'dry',ents=ids.map(id=>{const d=CS.drv[id],t0=d.team;d.team=tm[id];let e;try{e=entry(d,ser,0,wx==='wet'?'W':'M')}finally{d.team=t0}return Object.assign(e,{player:false,team:tm[id]})});
+  const race=SIM.create({T,laps:Math.max(3,CS.laps||5),weather:wx,diff:CS.diff||'normal',entries:ents}),nop=()=>({thr:0,brk:0,steer:0});
+  const fr=[],evs=[],last={};let nt=0,t0=null,pp={},lead=null,evn=0,steps=0;
+  while(steps++<2600&&!race.over){SIM.step(race,1/30,nop);if(race.phase!=='race'){continue}if(t0==null)t0=race.t;const rt=race.t-t0;if(rt>50)break;
+   if(race.t<nt)continue;nt=race.t+.1;fr.push({t:rt,p:race.cars.map(c=>[Math.round(c.x*10)/10,Math.round(c.z*10)/10,Math.round(c.h*100)/100])});
+   const cool=(k,s)=>{if(last[k]!=null&&rt-last[k]<s)return false;last[k]=rt;return true},ld=race.cars.find(c=>c.pos===1);
+   if(rt>4){for(const c of race.cars){const o=pp[c.code];if(o&&c.pos<o&&c.pos<=6&&!c.dnf&&!c.inPit&&cool('p'+c.code,6)){const v=race.cars.find(x=>x.pos===c.pos+1);if(v&&v!==c)evs.push({k:'pass',fc:c,t:rt,pri:c.pos===1?5:c.pos<=3?4:3,title:c.pos===1?`${c.name} takes the lead from ${v.name}!`:`${c.name} passes ${v.name} for P${c.pos}`})}}
+    if(ld&&lead&&ld.code!==lead&&cool('lead',8)&&!evs.some(e=>e.t===rt&&e.fc===ld))evs.push({k:'lead',fc:ld,t:rt,pri:5,title:`${ld.name} takes the lead!`})}
+   for(;evn<race.ev.length;evn++){const e=race.ev[evn],c=race.cars.find(x=>x.code===e.a);if(c&&(e.k==='wall'||e.k==='dmgOut')&&c.pos<=8&&cool('w'+c.code,8))evs.push({k:'wall',fc:c,t:rt,pri:2,title:e.k==='dmgOut'?`Race over for ${c.name} after a big hit`:`${c.name} clips the wall`})}
+   for(const c of race.cars)pp[c.code]=c.pos;if(ld)lead=ld.code}
+  const circ=CIRC[r][0],sn=SER[ser].n,mk=(fc,from,to,title,k,pri)=>{const F=fr.filter(f=>f.t>=from&&f.t<=to);if(F.length<20)return null;const fi=race.cars.indexOf(fc),ref=F[Math.min(F.length-1,Math.round(F.length*.6))];if(fi<0)return null;
+   const near=race.cars.map((c,i)=>[i,Math.hypot(ref.p[i][0]-ref.p[fi][0],ref.p[i][1]-ref.p[fi][1])]).filter(x=>x[1]<45).sort((a,b)=>a[1]-b[1]).slice(0,6).map(x=>x[0]);
+   const cars=near.map(i=>{const c=race.cars[i],T_=TEAMS[c.team]||{};return {tag:c.tag||String(c.code).slice(0,3),c1:T_.c1||'#ccc',c2:T_.c2||'#333',n:c.label||''}});
+   return {real:1,k,pri,title,circ:r,cars,fc:0,f:F.map(f=>near.flatMap(i=>f.p[i])),ser,y,r,by:'@'+ser.toLowerCase()+'official',lap1:1}};
+  // the start: lights out to the first corners, following the leader
+  const st=mk(race.cars.slice().sort((a,b)=>a.g-b.g)[0],0,9.5,`Lights out in ${circ}! The ${sn} field heads into turn 1`,'start',4);if(st)out.push(st);
+  // the best moment of the opening laps
+  const best=evs.filter(e=>e.t>11).sort((a,b)=>b.pri-a.pri||a.t-b.t);const used=[];
+  for(const e of best){if(out.length>=3)break;if(used.some(u=>Math.abs(u-e.t)<9))continue;const c=mk(e.fc,e.t-6,e.t+3,e.title,e.k,e.pri);if(c){out.push(c);used.push(e.t)}}
+  if(out.length<2&&fr.length>130){const a=race.cars.find(c=>c.pos===2),b=race.cars.find(c=>c.pos===3),te=fr[fr.length-1].t;if(a&&b){const c=mk(a,te-11,te,`${a.name} and ${b.name} fight over P2 on the opening laps`,'battle',3);if(c)out.push(c)}}
+ }catch(e){console.warn(e)}return out}
+// build the clips quietly in the background after each round, one race at a time, so Reels opens instantly
+let RXW=0;function rxWarm(){RXW=0;if(!CS||!CS.res||screen==='race'||screen==='rp')return;const y=CS.season;
+ for(let r=CS.round-1;r>=Math.max(0,CS.round-3);r--)for(const s of ['FRL','F2','FDL']){const rr=CS.res[s]&&CS.res[s][r];if(!rr||RXC[`${SLOT}|${y}|${r}|${s}`])continue;if((CS.reels||[]).some(c=>c.y===y&&c.r===r&&c.ser===s))continue;
+  simReels(s,y,r,rr);RXW=setTimeout(rxWarm,250);return}}
 function reelList(){const L=[],y=CS.season;
  for(const c of (CS.reels||[]))L.push(Object.assign({by:'FRL'},c));
  for(let r=CS.round-1;r>=Math.max(0,CS.round-3);r--)for(const s of ['FRL','F2','FDL']){const rr=CS.res[s][r];if(!rr)continue;const fin=rr.o.filter(x=>!x[2]);if(fin.length<3)continue;
   if((CS.reels||[]).some(c=>c.y===y&&c.r===r&&c.ser===s))continue;const ci=r,seed=y*1000+r*10+s.length;
+  const sc=simReels(s,y,r,rr);if(sc.length){for(const c of sc)L.push(Object.assign({},c,{by:s==='FRL'?(c.k==='start'?'FRL':'DC'):'@'+s.toLowerCase()+'official'}));continue}
   const a=simClip(ci,[fin[0][0],fin[1][0]],'pass',seed);a.sim={ci,ids:[fin[0][0],fin[1][0]],kind:'pass',seed};a.title=`${nmC(fin[0][0])} makes the winning move on ${nmC(fin[1][0])}`;a.ser=s;a.y=y;a.r=r;a.by=s==='FRL'?'FRL':'@'+s.toLowerCase()+'official';L.push(a);
   if(s==='FRL'){const b=simClip(ci,[fin[2][0],fin[3]?fin[3][0]:fin[1][0]],'battle',seed+7);b.sim={ci,ids:[fin[2][0],fin[3]?fin[3][0]:fin[1][0]],kind:'battle',seed:seed+7};b.title=`Wheel-to-wheel: ${nmC(fin[2][0])} holds off ${nmC(fin[3]?fin[3][0]:fin[1][0])} for the podium`;b.ser=s;b.y=y;b.r=r;b.by='DC';L.push(b)}}
  return L.sort((a,b)=>(b.y-a.y)||(b.r-a.r)||(b.real-a.real))}
@@ -3560,7 +3591,7 @@ function mgrAfterRace(res){const t=CS.my,T=myT(),r=CS.round,w=CS.wk,ci=CIRC[r][0
  for(const s of ['FRL','F2','FDL']){if(s===S_||(s!=='FRL'&&(CS.noJr||(s==='FDL'&&!FDLR.includes(r)))))continue;const q=quickRace(s,w.wx);CS.res[s][r]=q;applyResult(s,q);newsFor(s,q)}
  if(r){const l1=standings(S_).d[0][0];if(l1!==lead0)addNews(`${nmC(l1)} takes the lead of the championship`,'race')}paddockRound(CS.res.FRL[r]);crossRound();
  const mine=rr.o.map((x,i)=>({x,i})).filter(o=>o.x[1]===t),lines=[];let pts=0,pod=0,inpts=0;
- for(const {x,i} of mine){const d=CS.drv[x[0]],p=x[2]?0:(PTS[i]||0);pts+=p;if(!x[2]&&i<3)pod++;if(p)inpts++;lines.push(`${d.n}: ${x[2]?'retired':'P'+(i+1)}${p?' (+'+p+')':''}`);
+ for(const {x,i} of mine){const d=CS.drv[x[0]],p=x[2]?0:(ptsOf(S_)[i]||0);pts+=p;if(!x[2]&&i<3)pod++;if(p)inpts++;lines.push(`${d.n}: ${x[2]?'retired':'P'+(i+1)}${p?' (+'+p+')':''}`);
   let h=CS.hap[d.id]??60;h+=(60-h)*.1+(p?3:0)+(CS.prio==='eq'?0:d.id===CS.prio?1:-2);CS.hap[d.id]=clamp(h)}
  if(mine.length===2){const[a,b]=mine;const ahead=(a.x[2]?99:a.i)<(b.x[2]?99:b.i)?a:b;CS.hap[ahead.x[0]]=clamp(CS.hap[ahead.x[0]]+2);
   if(!a.x[2]&&!b.x[2]&&Math.abs(a.i-b.i)<=2&&Math.min(a.i,b.i)<6&&CS.prio==='eq')CS.tmrel=clamp(CS.tmrel-6);else CS.tmrel=clamp(CS.tmrel+2);
@@ -4149,10 +4180,10 @@ function annMsg(m){const r=race,c=CIRC[RS.cfg.circ][0],me=RS.me;
 // ---------- championship awareness for the announcer ----------
 function annChamp(){if(!CS||!race||!RS||!(RS.cfg.career||RS.cfg.mgr||RS.cfg.own)||(RS.cfg.mode&&RS.cfg.mode!=='race'))return null;
  const c0=race.cars.find(x=>CS.drv[x.code]);if(!c0)return null;const ser=CS.drv[c0.code].ser;if(!CS.res||!CS.res[ser])return null;const r=CS.round,left=ser==='FDL'?FDLR.filter(x=>x>r).length:9-r;
- const D={},W={};CS.res[ser].forEach((rr,k)=>{if(!rr||k>=r)return;rr.o.forEach(([id,t,dnf],i)=>{D[id]=(D[id]||0)+(dnf?0:PTS[i]||0);if(!i&&!dnf)W[id]=(W[id]||0)+1})});
+ const D={},W={};CS.res[ser].forEach((rr,k)=>{if(!rr||k>=r)return;rr.o.forEach(([id,t,dnf],i)=>{D[id]=(D[id]||0)+(dnf?0:ptsOf(ser)[i]||0);if(!i&&!dnf)W[id]=(W[id]||0)+1})});
  for(const d of seriesDrivers(ser))D[d.id]=D[d.id]||0;const Ch={ser,left,D,W,r,done:CS.cl&&CS.cl[CS.season+ser+'d']};if(!Ch.done){const st=annSort(Ch,D);if(st.length>1&&st[0][1]-st[1][1]>PTS[0]*(left+1))Ch.done=st[0][0]}return Ch}
 function annSort(Ch,D){return Object.entries(D).filter(([id])=>CS.drv[id]).sort((a,b)=>b[1]-a[1]||(Ch.W[b[0]]||0)-(Ch.W[a[0]]||0))}
-function annProj(Ch){const D=Object.assign({},Ch.D);let i=0;for(const c of race.order){if(!CS.drv[c.code])continue;if(!c.dnf)D[c.code]=(D[c.code]||0)+(PTS[i]||0);i++}return annSort(Ch,D)}
+function annProj(Ch){const D=Object.assign({},Ch.D);let i=0;for(const c of race.order){if(!CS.drv[c.code])continue;if(!c.dnf)D[c.code]=(D[c.code]||0)+(ptsOf(Ch.ser)[i]||0);i++}return annSort(Ch,D)}
 const annN=id=>CS.drv[id]?CS.drv[id].n:id;
 function annClinched(Ch,st){return st.length>1&&(Ch.left===0?st[0][1]>st[1][1]:st[0][1]-st[1][1]>PTS[0]*Ch.left)}
 function annPre(Ch,out){const ann=(k,v,pri,hype)=>out.push([annText(k,v),!!hype]),y=CS.season,s=sName(Ch.ser),c=CIRC[RS.cfg.circ][0],st=annSort(Ch,Ch.D);if(st.length<2)return;
@@ -4276,6 +4307,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:40,d:'December 21, 2026',t:'3D reels from every league, and junior points fixed',items:['Reels now show really simulated 3D racing from the leagues you aren’t racing in: lights out and the run to turn 1, plus the best passes, lead changes and crashes from the opening laps, with the full field on track.','F2 and FDL now score 15-12-10-8-6-4-3-2-1 for the top 9, with nothing for 10th. FRL is unchanged.']},
 {id:39,d:'December 21, 2026',t:'League history: everything',items:['League history in every save now has five sections: Seasons, F2 & FDL, All-time drivers, Teams and Records. It covers the official history and every season played in that save.','Seasons show full standings, wins and podiums. F2 & FDL show every junior season, official and from your save.','All-time drivers covers titles, wins, podiums, points, seasons, win rate and junior titles. Teams shows team totals and every title by year. Records has the most dominant seasons, closest title fights, youngest and oldest champions and more.','From now on, every finished season also keeps its race-by-race winners, podiums and poles.']},
 {id:38,d:'December 21, 2026',t:'Official 2015 F2 and FDL results',items:['The 2015 F2 and FDL standings are now in History, with team standings, wins and podiums. Aiden Park is the 2015 F2 champion and Arjun Mehta the 2015 FDL champion.','Time machine careers that start in 2015 use the real 2015 junior line-ups.']},
 {id:37,d:'December 20, 2026',t:'The announcer follows the championship',items:['Before the race the announcer runs through the championship standings and what’s at stake: who can clinch the title today, who’s still in the fight, and how far back you are.','During the race you hear what the standings would be if it finished right then, including when the championship lead would change hands or someone would be crowned.','When a driver clinches the title, the announcer yells it as soon as they cross the line.']},
