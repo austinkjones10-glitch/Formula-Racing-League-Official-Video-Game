@@ -132,12 +132,13 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 
 <section id="s-rp" class="screen" style="pointer-events:none;overflow:hidden">
 <div style="position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;align-items:flex-start;pointer-events:auto"><button class="btn sec" id="rpX">✕ Close</button><div id="rpTitle" style="flex:1;background:rgba(10,12,16,.75);border-radius:8px;padding:6px 10px;font-size:14px"></div><button class="btn" id="rpSave">Save replay</button></div>
+<div id="rpCap" style="position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));display:none;background:rgba(255,43,63,.92);color:#fff;font:800 13px Saira,sans-serif;letter-spacing:.04em;padding:5px 12px;border-radius:6px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none"></div>
 <div id="rpTow" style="position:absolute;left:8px;top:calc(70px + env(safe-area-inset-top));background:rgba(10,12,16,.75);border-radius:8px;padding:6px 8px;font:600 12px Saira,sans-serif;line-height:1.5;pointer-events:none"></div>
 <div id="rpBar" style="position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));background:rgba(10,12,16,.88);border-radius:10px;padding:8px 10px;pointer-events:auto">
 <input type="range" id="rpSl" min="0" max="1000" value="0" aria-label="Replay position" style="width:100%">
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px"><button class="btn" id="rpPl">⏸ Pause</button><span id="rpTm" style="font:600 13px Saira,sans-serif;min-width:90px"></span>
 <button class="btn sec" data-rsp="0.25">¼×</button><button class="btn sec" data-rsp="0.5">½×</button><button class="btn sec" data-rsp="1">1×</button><button class="btn sec" data-rsp="2">2×</button><button class="btn sec" data-rsp="4">4×</button></div>
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><button class="btn sec" data-rcm="chase">Chase cam</button><button class="btn sec" data-rcm="onboard">Onboard</button><button class="btn sec" data-rcm="tv">TV cameras</button><select id="rpCar" aria-label="Driver to follow" style="flex:1;min-width:140px"></select></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><button class="btn sec" data-rcm="bcast">TV broadcast</button><button class="btn sec" data-rcm="chase">Chase cam</button><button class="btn sec" data-rcm="onboard">Onboard</button><button class="btn sec" data-rcm="tv">Trackside</button><select id="rpCar" aria-label="Driver to follow" style="flex:1;min-width:140px"></select></div>
 <p id="rpMsg" class="muted" style="margin:4px 0 0;font-size:13px"></p></div>
 <style>#rpBar .btn{min-height:36px;padding:4px 10px;font-size:13px}#rpBar .btn.on{background:var(--warn);color:#211800;border-color:var(--warn)}</style>
 </section>
@@ -2974,16 +2975,32 @@ function camTV(cam,T,p,idx){const N=T.N,k=Math.floor(idx/45)*45+20,i=k%N,sd=(Mat
 // ---------- replay viewer ----------
 function rpOpen(rp,back){if(!HAS3D||!R3||!rp)return;rpClose(true);const m=rp.meta,T=SIM.buildTrack(TRK[m.circ],TLEN[m.circ]),pf=TFANS,sc=buildRaceScene(T,m.circ,m.w||0),fans=TFANS;TFANS=pf;
  const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,3000);
- RP={rp,m,T,scene:sc,fans,meshes:pbCars(sc,m.cars),F:rpDecode(rp.d.f),O:rp.d.o||[],cam,t:0,sp:1,play:true,fol:m.me||0,cm:'chase',idx:null,uiT:0,back:back||screen};RP.dur=(RP.F.length-1)*RPDT;
+ RP={rp,m,T,scene:sc,fans,meshes:pbCars(sc,m.cars),F:rpDecode(rp.d.f),O:rp.d.o||[],cam,t:0,sp:1,play:true,fol:m.me||0,cm:'bcast',idx:null,uiT:0,back:back||screen};RP.dur=(RP.F.length-1)*RPDT;
  rpUI();go('rp')}
 function rpClose(silent){if(!RP)return;const b=RP.back;pbDispose(RP.scene);RP=null;if(!silent)go(b==='rp'?'menu':b)}
 function rpAt(t){const F=RP.F,i=Math.min(F.length-1.001,Math.max(0,t/RPDT)),a=Math.floor(i),fr=i-a,A=F[a],B=F[Math.min(F.length-1,a+1)],n=RP.m.cars.length,P=[];
  for(let k=0;k<n;k++){const h0=A[k*3+2]/100,h1=B[k*3+2]/100;P.push([(A[k*3]+(B[k*3]-A[k*3])*fr)/10,(A[k*3+1]+(B[k*3+1]-A[k*3+1])*fr)/10,h0+rpWrap(h1-h0)*fr])}return P}
+function camHeli(cam,p,dt,snap){const u=cam.userData,dx=Math.sin(p[2]),dz=Math.cos(p[2]);u.tv=u.tv||THREE_V();u.tv.set(p[0]-dx*40+dz*30,55,p[1]-dz*40-dx*30);if(snap||!u.ok)cam.position.copy(u.tv);else cam.position.lerp(u.tv,Math.min(1,dt*2));u.ok=1;cam.lookAt(p[0]+dx*15,0,p[1]+dz*15);cam.fov=45}
+// TV director: follows the leader, cuts to close battles, overtakes and trouble
+function rpDirect(R,P,Pn){const D=R.dir||(R.dir={until:-1,fol:0,shot:0,lab:'',kind:''});if(Math.abs(R.t-(D.lt??R.t))>1.5)D.until=-1;D.lt=R.t;
+ const oi=Math.min(R.O.length-1,Math.floor(R.t/RPDT/4)),ord=R.O[oi]||[],prev=R.O[oi-1]||ord,nm=k=>(R.m.cars[k]||{}).name||'',sp=k=>Pn[k]?Math.hypot(Pn[k][0]-P[k][0],Pn[k][1]-P[k][1])/RPDT:0;
+ let best=null;const set=(sc,fol,kind,lab,hold)=>{if(!best||sc>best.sc)best={sc,fol,kind,lab,hold}};
+ for(let i=0;i<Math.min(10,ord.length);i++){const k=ord[i],j=prev.indexOf(k);if(j>i&&j-i<=2&&i<8)set(60-i*3,k,'ovt',`OVERTAKE! ${nm(k)} takes P${i+1} from ${nm(prev[i])}`,6)}
+ for(const k of ord){D.vs=D.vs||{};const v=sp(k),was=D.vs[k]||0;D.vs[k]=v;if(was>35&&v<6&&ord.indexOf(k)<ord.length-1)set(55,k,'trb',`TROUBLE for ${nm(k)}`,6)}
+ for(let i=0;i<Math.min(12,ord.length-1);i++){const a=ord[i],b=ord[i+1];if(!P[a]||!P[b])continue;const d=Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);if(d<26&&sp(a)>20&&sp(b)>20)set(40-i*2.5,b,'bat',`BATTLE FOR P${i+1}: ${nm(a)} vs ${nm(b)}`,8)}
+ set(10,ord[0]??0,'lead',`RACE LEADER · ${nm(ord[0]??0)}`,9);
+ const cur=D.kind,hot=best&&(((best.kind==='ovt'||best.kind==='trb')&&best.sc>=50&&cur!=='ovt'&&cur!=='trb')||(cur==='lead'&&best.kind==='bat'&&R.t>=D.until-D.hold+4));
+ if(R.t>=D.until||hot||(cur==='bat'&&best&&best.kind==='bat'&&best.sc>(D.sc||0)+8)){if(best){const cut=best.fol!==D.fol||best.kind!==D.kind;D.fol=best.fol;D.kind=best.kind;D.lab=best.lab;D.sc=best.sc;D.hold=best.hold;D.until=R.t+best.hold;if(cut){D.shot=(D.shot+1)%3;R.snap=1}}}
+ else if(D.kind==='lead')D.lab=`RACE LEADER · ${nm(ord[0]??D.fol)}`,D.fol=ord[0]??D.fol;
+ return D}
 function rpTick(dt){const R=RP;if(R.play){R.t=Math.min(R.dur,R.t+dt*R.sp);if(R.t>=R.dur)R.play=false}
  const P=rpAt(R.t),Pn=rpAt(Math.min(R.dur,R.t+RPDT));pbPose(R.meshes,P,Pn,R.play?dt*R.sp:0);
  const pf=TFANS;TFANS=R.fans;try{fanPose(dt,P.map((p,k)=>({x:p[0],z:p[1],fin:false,v:Pn[k]?Math.hypot(Pn[k][0]-p[0],Pn[k][1]-p[1])/RPDT:0})))}catch(e){}TFANS=pf;
+ let cap='';if(R.cm==='bcast'){const D=rpDirect(R,P,Pn);if(R.fol!==D.fol){R.fol=D.fol;R.idx=null}cap=D.lab}
  const p=P[R.fol]||P[0];R.idx=trkNear(R.T,p[0],p[1],R.idx);
- if(R.cm==='onboard')camOnboard(R.cam,p);else if(R.cm==='tv')camTV(R.cam,R.T,p,R.idx);else camChase(R.cam,p,dt,R.snap);R.snap=0;
+ if(R.cm==='bcast'){const sh=R.dir.shot;if(sh===0)camTV(R.cam,R.T,p,R.idx);else if(sh===1)camHeli(R.cam,p,dt,R.snap);else camChase(R.cam,p,dt,R.snap)}
+ else if(R.cm==='onboard')camOnboard(R.cam,p);else if(R.cm==='tv')camTV(R.cam,R.T,p,R.idx);else camChase(R.cam,p,dt,R.snap);R.snap=0;
+ const ce=$('#rpCap');if(ce){ce.style.display=cap?'block':'none';if(ce.textContent!==cap)ce.textContent=cap}
  R.cam.aspect=innerWidth/innerHeight;R.cam.updateProjectionMatrix();
  R.uiT-=dt;if(R.uiT<=0){R.uiT=.2;rpUIUpd()}}
 function rpFmt(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')}
@@ -2992,14 +3009,14 @@ function rpUI(){const R=RP,m=R.m;$('#rpTitle').innerHTML=`<b>${esc(m.title)}</b>
  const saved=rpIdx().some(x=>x.id===m.id);$('#rpSave').textContent=saved?'Saved':'Save replay';$('#rpSave').disabled=saved;$('#rpMsg').textContent='';rpUIUpd()}
 function rpUIUpd(){const R=RP;if(!R)return;$('#rpTm').textContent=`${rpFmt(R.t)} / ${rpFmt(R.dur)}`;const sl=$('#rpSl');if(document.activeElement!==sl)sl.value=Math.round(R.t*10);$('#rpPl').textContent=R.play?'⏸ Pause':'▶ Play';
  $$('#rpBar [data-rsp]').forEach(b=>b.classList.toggle('on',+b.dataset.rsp===R.sp));$$('#rpBar [data-rcm]').forEach(b=>b.classList.toggle('on',b.dataset.rcm===R.cm));
- const o=R.O[Math.min(R.O.length-1,Math.floor(R.t/RPDT/4))]||[];$('#rpTow').innerHTML=o.slice(0,10).map((k,i)=>{const c=R.m.cars[k];return c?`<div${k===R.fol?' style="color:#ffc72e"':''}><b>${i+1}</b> <i style="display:inline-block;width:4px;height:11px;background:${(TEAMS[c.team]||c).c1||c.c1||'#888'}"></i> ${esc(c.tag||c.name)}</div>`:''}).join('')}
+ const rc=$('#rpCar');if(rc&&document.activeElement!==rc&&+rc.value!==R.fol)rc.value=R.fol;const o=R.O[Math.min(R.O.length-1,Math.floor(R.t/RPDT/4))]||[];$('#rpTow').innerHTML=o.slice(0,10).map((k,i)=>{const c=R.m.cars[k];return c?`<div${k===R.fol?' style="color:#ffc72e"':''}><b>${i+1}</b> <i style="display:inline-block;width:4px;height:11px;background:${(TEAMS[c.team]||c).c1||c.c1||'#888'}"></i> ${esc(c.tag||c.name)}</div>`:''}).join('')}
 document.addEventListener('click',e=>{if(!RP)return;const b=e.target.closest('#s-rp button');if(!b)return;
  if(b.id==='rpX')return rpClose();if(b.id==='rpPl'){if(RP.t>=RP.dur)RP.t=0;RP.play=!RP.play}
- else if(b.dataset.rsp)RP.sp=+b.dataset.rsp;else if(b.dataset.rcm){RP.cm=b.dataset.rcm;RP.snap=1}
+ else if(b.dataset.rsp)RP.sp=+b.dataset.rsp;else if(b.dataset.rcm){RP.cm=b.dataset.rcm;RP.snap=1;if(RP.dir)RP.dir.until=-1}
  else if(b.id==='rpSave'){const ms=rpSave(RP.rp);rpUI();$('#rpMsg').textContent=ms;return}
  rpUIUpd()});
 document.addEventListener('input',e=>{if(!RP)return;if(e.target.id==='rpSl'){RP.t=+e.target.value/10;RP.snap=1;rpUIUpd()}});
-document.addEventListener('change',e=>{if(!RP)return;if(e.target.id==='rpCar'){RP.fol=+e.target.value;RP.idx=null;RP.snap=1;rpUIUpd()}});
+document.addEventListener('change',e=>{if(!RP)return;if(e.target.id==='rpCar'){RP.fol=+e.target.value;RP.idx=null;RP.snap=1;if(RP.cm==='bcast')RP.cm='chase';rpUIUpd()}});
 // ---------- saved replays ----------
 function rpIdx(){try{return JSON.parse(localStorage.getItem('frl-rp-idx')||'[]')}catch(e){return []}}
 function rpSave(rp){const idx=rpIdx();if(idx.some(x=>x.id===rp.meta.id))return 'Already in Saved Replays.';if(idx.length>=12)return 'You have 12 saved replays. Delete one in Saved Replays first.';
@@ -4009,6 +4026,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:34,d:'December 20, 2026',t:'TV broadcast replays',items:['Replays now open in TV broadcast mode: the camera follows the race like TV would, staying with the leader and cutting to close battles, overtakes and cars in trouble, with captions and a mix of trackside, helicopter and chase shots.','The old TV cameras are still there as Trackside, plus Chase cam and Onboard for following one driver.']},
 {id:33,d:'December 20, 2026',t:'Smoother controls and flying laps',items:['Fixed touch controls sometimes getting stuck pressed (for example after sliding a finger off a pedal, using two fingers, or switching apps).','Menu items no longer stay highlighted after you tap them.','Flying laps (qualifying, time trials and the Daily Challenge) now start a little further back, and the car drives itself for 3 seconds with a countdown before you take over.']},
 {id:32,d:'December 20, 2026',t:'Daily Challenge: beat the boss',items:['Most days there’s now a boss time 👑 next to the medals: the game creator’s own best lap on that challenge.','Beat it for points: 3 if you do it on your first try, 2 on your second, 1 after that. Your total Boss points and days won show on the challenge screen, and your share text says if you beat it.']},
 {id:31,d:'December 19, 2026',t:'No raiding other teams',items:['Manager Mode: you can no longer sign a driver who is under contract with another team. A driver only becomes available if their team releases them, or if they demand a release, which is rare (it’s only happened once for real, when Yuki Nakamura left Pacific for Aurora).','Drivers demanding a release show up in the market during the offseason with a smaller release fee. If nobody signs them, their team lets them go before the season starts.']},
