@@ -64,7 +64,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 
 <style>
 .page{background:rgba(11,13,17,.97)}
-.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px clamp(12px,3vw,32px);background:#0b0d11;border-bottom:1px solid var(--line)}
+.dfB{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;flex:none}.bar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px clamp(12px,3vw,32px);background:#0b0d11;border-bottom:1px solid var(--line)}
 .bar h2{font-size:clamp(22px,3vw,30px);flex:1}
 .back{background:var(--pan2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;font-weight:600}
 .wrap{max-width:1180px;margin:0 auto;padding:18px clamp(12px,3vw,32px) 60px}
@@ -231,7 +231,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <div class="wrap" id="newB"></div>
 </section>
 <section id="s-hub" class="screen page">
-<div class="bar"><button class="back" data-go="menu">Menu</button><h2 id="hubT">Career</h2></div>
+<div class="bar"><button class="back" data-go="menu">Menu</button><h2 id="hubT">Career</h2><button class="btn sec dfB" id="hubDiff" style="margin-left:auto">Difficulty</button></div>
 <div class="wrap" id="hubB"></div>
 </section>
 <section id="s-wk" class="screen page">
@@ -248,7 +248,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <section id="s-cr" class="screen page"><div class="bar"><button class="back" id="crBack">Back</button><h2 id="crT">Create</h2></div><div class="wrap" id="crB"></div></section>
 <section id="s-on" class="screen page"><div class="bar"><button class="back" data-go="menu">Back</button><h2 id="onT">Online</h2></div><div class="wrap" id="onB"></div></section>
 <section id="s-mp" class="screen page"><div class="bar"><button class="back" data-go="menu">Back</button><h2 id="mpT">Multiplayer</h2></div><div class="wrap" id="mpB"></div></section>
-<section id="s-hs" class="screen page"><div class="bar"><button class="back" id="hsBack">History</button><h2 id="hsT">Replay</h2></div><div class="wrap" id="hsB"></div></section>
+<section id="s-hs" class="screen page"><div class="bar"><button class="back" id="hsBack">History</button><h2 id="hsT">Replay</h2><button class="btn sec dfB" id="hsDiff" style="margin-left:auto">Difficulty</button></div><div class="wrap" id="hsB"></div></section>
 <style>
 #s-hud{pointer-events:none;overflow:hidden}
 #s-hud button{pointer-events:auto}
@@ -715,6 +715,12 @@ return {COMP,DIFF,buildTrack,create,step,target,steerTo,gf,fmt,profile,run,soloL
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DIFFN=[['ve','Very Easy'],['e','Easy'],['n','Normal'],['h','Hard'],['x','Expert'],['u','Ultimate']];
+// change the difficulty of the save you're in (career, manager, league owner, history season)
+const dfName=k=>(DIFFN.find(x=>x[0]===k)||DIFFN[2])[1];
+function dfSync(){const a=document.getElementById('hubDiff');if(a&&typeof CS!=='undefined'&&CS){a.textContent=dfName(CS.diff)+' ▾';a.setAttribute('aria-label','Difficulty: '+dfName(CS.diff)+'. Change')}const b=document.getElementById('hsDiff');if(b&&typeof HS!=='undefined'&&HS){b.textContent=dfName(HS.diff)+' ▾';b.setAttribute('aria-label','Difficulty: '+dfName(HS.diff)+'. Change')}}
+function dfPick(obj,save){const cur=obj.diff||'n';$('#ivB').innerHTML=`<h3 style="margin:0 0 6px">Difficulty for this save</h3><p class="muted" style="margin:0 0 10px">How fast the other drivers are in the races and qualifying sessions you drive, watch or simulate. It changes from the next session; results already in stay as they are. Your default for new saves is in Settings.</p>
+ <div style="display:grid;gap:8px">${DIFFN.map(([k,n])=>`<button class="btn ${k===cur?'':'sec'}" data-dfk="${k}" style="min-height:44px">${n}${k===cur?' · current':''}</button>`).join('')}</div><button class="btn sec" id="dfX" style="margin-top:12px">Cancel</button>`;
+ $('#iv').classList.add('on');$('#ivB').onclick=e=>{const b=e.target.closest('[data-dfk]');if(b){obj.diff=b.dataset.dfk;save();dfSync();$('#iv').classList.remove('on');$('#ivB').onclick=null}else if(e.target.id==='dfX'){$('#iv').classList.remove('on');$('#ivB').onclick=null}}}
 let S={ctl:'buttons',ann:'voice',diff:'n',q:'lo',u:'kmh',t:'auto',sa:false,ba:true,rl:true,snd:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('frl-settings')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('frl-settings',JSON.stringify(S))}catch(e){}};
@@ -1821,7 +1827,7 @@ $('#newBack').onclick=()=>openCareer();
 // ---------- hub ----------
 const HT=[['msg','Messages'],['life','Life'],['soc','Social'],['pod','Podcast'],['ppl','People'],['news','News'],['stand','Standings'],['cal','Calendar'],['drv','Your driver'],['pad','Paddock'],['rec','Records'],['lh','League history'],['hof','Hall of Fame']];
 function openHub(){TMY=CS&&CS.hy||0;if(CS)setPTS(CS.season);if(CS.mode==='mgr')return openMgr();renderHub();go('hub');hofThen(()=>{if(needCer())preSeason(()=>{renderHub()})})}
-function renderHub(){const p=me(),T=TEAMS[p.team],sd=standings(p.ser),pos=sd.d.findIndex(x=>x[0]===p.id)+1,pts=(sd.d.find(x=>x[0]===p.id)||[0,0])[1],mate=teamDrivers(p.team).find(d=>d.id!==p.id),ci=CIRC[CS.round];
+function renderHub(){dfSync();const p=me(),T=TEAMS[p.team],sd=standings(p.ser),pos=sd.d.findIndex(x=>x[0]===p.id)+1,pts=(sd.d.find(x=>x[0]===p.id)||[0,0])[1],mate=teamDrivers(p.team).find(d=>d.id!==p.id),ci=CIRC[CS.round];
  hubSer=hubSer||p.ser;$('#hubT').textContent=`${CS.season} season`;
  $('#hubB').innerHTML=`<div class="grid2"><div class="card"><div class="pc">${faceAv(p.av,p.team)}<div><h3>${numOf(p)?'#'+numOf(p)+' ':''}${esc(p.n)}</h3><p class="muted" style="margin:2px 0">${esc(T.n)} · ${sName(p.ser)} · age ${p.age} · overall ${ovr(p)}</p><p class="muted" style="margin:2px 0">Contract: ${p.ser==='FRL'?(p.con?(p.con+1)+' seasons left':'final season'):'renewed each season'} · morale ${Math.round(CS.morale)} · media standing ${Math.round(CS.rep)}</p></div></div>
  <div class="big"><div><b>P${pos}</b><span>Championship</span></div><div><b>${pts}</b><span>Points</span></div><div><b>Top ${CS.obj.n}</b><span>Team objective</span></div></div>
@@ -3183,7 +3189,7 @@ function startSeasonOwn(){if(CS.odec&&CS.odec.length)return;const L=CS.lg;CS.sea
  m.forEach(x=>addNews(x,'market'));CS.off=null;CS.owner.age++;CS.lg.rep=null;CS.odec=[{k:'goal'}];addNews(`The ${CS.season} season begins in Melbourne`,'paddock');csave();OTAB='ov';openOwn()}
 // ---------- screen ----------
 const OT=[['ov','League'],['teams','Teams'],['stand','Standings'],['cal','Calendar'],['news','News'],['pod','Podcast'],['lh','League history'],['hof','Hall of Fame']];
-function renderOwn(){const L=CS.lg,o=CS.owner,ci=CIRC[Math.min(9,CS.round)];
+function renderOwn(){dfSync();const L=CS.lg,o=CS.owner,ci=CIRC[Math.min(9,CS.round)];
  $('#hubT').textContent=`League owner · ${CS.season}`;
  let next;
  if(CS.oret)next=`<div class="card"><h3>${esc(o.n)} has retired</h3><p class="muted">The league has been sold on and your time as owner is in My legends. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`;
@@ -3561,7 +3567,7 @@ function negotiate(id){const d=CS.drv[id],own=d.team===CS.my&&d.ser===MS(),dem=d
 // ---------- hub ----------
 const MT=[['ov','Overview'],['drv','Drivers'],['car','Car'],['fac','Facilities & staff'],['fin','Finances'],['tps','Team principals'],['stand','Standings'],['cal','Calendar'],['news','News'],['hist','Team history'],['lh','League history'],['hof','Hall of Fame'],['pod','Podcast']];
 function openMgr(){TMY=CS&&CS.hy||0;if(CS&&CS.mode==='mgr'){tpInit();tpRep()}if(CS)setPTS(CS.season);renderMgr();go('hub');hofThen(()=>{if(needCer())preSeason(()=>{renderMgr()})})}
-function renderMgr(){const t=CS.my,T=myT(),ds=teamDrivers(t),sd=standings(MS()),pos=sd.t.findIndex(x=>x[0]===t)+1,ci=CIRC[CS.round];
+function renderMgr(){dfSync();const t=CS.my,T=myT(),ds=teamDrivers(t),sd=standings(MS()),pos=sd.t.findIndex(x=>x[0]===t)+1,ci=CIRC[CS.round];
  $('#hubT').textContent=`${tn(t)}${MS()!=='FRL'?' ('+sName(MS())+')':''} · ${CS.season}`;
  let next;
  if(CS.mret)next=`<div class="card"><h3>${esc(bossName())} has retired</h3><p class="muted">The career is saved in My legends. This save has ended.</p><button class="btn" data-go="menu">Main menu</button></div>`;
@@ -3769,7 +3775,7 @@ function renderSetup(){const F=HSET,s=H[F.y];
 function hsPts(){const P=SCORING[H[HS.y].sc].p,D={},T={};for(const r of HS.res)r.o.forEach(([c,t,dnf],i)=>{const p=dnf?0:(P[i]||0);D[c]=(D[c]||0)+p;T[t]=(T[t]||0)+p});
  for(const [c,t] of H[HS.y].d){D[c]=D[c]||0;T[t]=T[t]||0}return {d:Object.entries(D).sort((a,b)=>b[1]-a[1]),t:Object.entries(T).sort((a,b)=>b[1]-a[1])}}
 function openHS(){if(!HS)return;renderHS();go('hs')}
-function renderHS(){const y=HS.y,s=H[y],r=HS.round,me=HS.drv,real=s.d.find(x=>x[0]===me),rw=(s.w.find(x=>x[0]===me)||[0,0])[1],P=SCORING[s.sc].p;
+function renderHS(){dfSync();const y=HS.y,s=H[y],r=HS.round,me=HS.drv,real=s.d.find(x=>x[0]===me),rw=(s.w.find(x=>x[0]===me)||[0,0])[1],P=SCORING[s.sc].p;
  $('#hsT').textContent=`${y} · ${HS.mode==='alt'?'Alternate':'Authentic'} History`;
  const st=hsPts(),myPts=(st.d.find(x=>x[0]===me)||[0,0])[1],myW=HS.res.filter(x=>{const f=x.o.find(z=>!z[2]);return f&&f[0]===me}).length;
  let next='';
@@ -3798,6 +3804,7 @@ $('#hsB').addEventListener('click',e=>{const hd=e.target.closest('[data-hd]');if
  else if(a==='qd')startRace({career:1,mode:'quali',circ:HS.round,laps:3,wx:hsWx(),diff:HS.diff,sc:H[HS.y].sc,entries:[Object.assign(me,{comp:hsWx()==='wet'?'W':'S'})],onDone:r=>hsQuali(r.best)});
  else if(a==='rs'){b.textContent='Simulating…';setTimeout(()=>{const r=SIM.create({T:getT(HS.round),laps:HS.laps,weather:HS.wx,diff:HS.diff,entries:hsEntries().map(x=>Object.assign(x,{player:false}))});SIM.run(r,1/30,5000);hsAfter({order:r.order.map(c=>[c.code,c.team,c.dnf?1:0])})},30)}
  else if(a==='rd')startRace({career:1,mode:'race',circ:HS.round,laps:HS.laps,wx:HS.wx,diff:HS.diff,sc:H[HS.y].sc,entries:hsEntries(),note:HSNOTE,onDone:hsAfter})});
+$('#hsDiff').onclick=()=>{if(HS)dfPick(HS,hsSave)};$('#hubDiff').onclick=()=>{if(CS)dfPick(CS,csave)};
 $('#hsBack').onclick=()=>{go('hist');renderHist()};
 $('#hBody').addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;const m=b.dataset.hm;if(m==='cont')openHS();else hsSetup(m,hy)});
 function renderAlt(){$('#hBody').innerHTML=`<p class="story">Alternate timelines you’ve completed. They are stored separately and never change the official 2007–2015 records.</p><div class="grid2">${ALT.length?ALT.map(a=>`<div class="card"><h3>${a.y} · alternate</h3><p style="margin:4px 0">Champion <b>${esc(nm(a.d[0][0]))}</b> (${a.d[0][a.d[0].length-1]} pts) · constructors <b>${esc(TEAMS[a.t[0][0]].n)}</b></p><p class="muted" style="margin:4px 0">You raced as ${esc(nm(a.drv))} and finished ${a.pos}${['st','nd','rd'][a.pos-1]||'th'}. Real champion: ${esc(nm(H[a.y].d[0][0]))}.</p>${listRows(a.d)}</div>`).join(''):'<p class="muted">No alternate seasons completed yet. Pick a season and choose Alternate History.</p>'}</div>`}
@@ -4403,6 +4410,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:48,d:'December 21, 2026',t:'Change difficulty mid-save',items:['Career, manager, league owner and history season saves now have a Difficulty button at the top. Change it any time; it applies from the next session.']},
 {id:47,d:'December 21, 2026',t:'Title celebrations in Reels',items:['Every championship celebration now shows up in Reels too, so you can watch the donuts, burnouts, fireworks and team photos again and like them to keep them.']},
 {id:46,d:'December 21, 2026',t:'Save fix',items:['Fixed saves going back to an earlier round. Saved replays were filling the device’s storage, so career saves silently stopped. Replays now use separate, much bigger storage, and existing ones are moved there automatically.','If the game ever can’t save, a red warning now appears at the top of the screen straight away.']},
 {id:45,d:'December 21, 2026',t:'Offseason moves on the menu',items:['The Paddock panel on the main menu now lists every 2016 offseason move, including Erik Svensson’s full statement.']},
