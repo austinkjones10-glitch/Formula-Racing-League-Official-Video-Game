@@ -64,7 +64,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 
 <style>
 .page{background:rgba(11,13,17,.97)}
-.dfB{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;flex:none}.bar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px clamp(12px,3vw,32px);background:#0b0d11;border-bottom:1px solid var(--line)}
+.dfB{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;flex:none}#s-hub .bar,#s-off .bar{flex-wrap:wrap;row-gap:8px}#s-hub .bar h2,#s-off .bar h2{flex:1 1 140px}.bar h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px clamp(12px,3vw,32px);background:#0b0d11;border-bottom:1px solid var(--line)}
 .bar h2{font-size:clamp(22px,3vw,30px);flex:1}
 .back{background:var(--pan2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;font-weight:600}
 .wrap{max-width:1180px;margin:0 auto;padding:18px clamp(12px,3vw,32px) 60px}
@@ -231,7 +231,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <div class="wrap" id="newB"></div>
 </section>
 <section id="s-hub" class="screen page">
-<div class="bar"><button class="back" data-go="menu">Menu</button><h2 id="hubT">Career</h2><button class="btn sec dfB" id="hubDiff" style="margin-left:auto">Difficulty</button></div>
+<div class="bar"><button class="back" data-go="menu">Menu</button><h2 id="hubT">Career</h2><button class="btn sec dfB" id="hubSave" style="margin-left:auto">Save</button><button class="btn sec dfB" id="hubDiff">Difficulty</button></div>
 <div class="wrap" id="hubB"></div>
 </section>
 <section id="s-wk" class="screen page">
@@ -239,7 +239,7 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 <div class="wrap" id="wkB"></div>
 </section>
 <section id="s-off" class="screen page">
-<div class="bar"><h2 id="offT">Offseason</h2><button class="back" data-go="menu">Menu</button></div>
+<div class="bar"><h2 id="offT">Offseason</h2><button class="btn sec dfB" id="offSave" style="margin-left:auto">Save</button><button class="back" data-go="menu">Menu</button></div>
 <div class="wrap" id="offB"></div>
 </section>
 <div class="modal" id="iv"><div class="card" id="ivB"></div></div><div id="reelM" role="dialog" aria-label="Reels"></div><div class="modal" id="updM" style="z-index:42"></div><div class="modal" id="spm" style="z-index:41"></div><div class="modal" id="pfm" style="z-index:40"><div class="card" id="pfB" style="width:min(94vw,640px);max-height:88vh;overflow:auto;text-align:left"></div></div>
@@ -1730,18 +1730,38 @@ function startSeason(){CS.season++;CS.round=0;CS.res={FRL:[],F2:[],FDL:[]};CS.h2
  const ch=CS.drv[CS.champ];addNews(`The ${CS.season} season begins in Melbourne${ch&&ch.ser==='FRL'?` with ${ch.n} carrying #1`:''}`,'paddock');csave();hubSer=null;openHub()}
 
 // ---------- saves ----------
-let dbP=null,saveT=null;
-function dbInit(){return dbP||(dbP=(async()=>{try{const c=window.claude;if(!c||!c.use)return null;
+let dbP=null,saveT=null,dbFail=0,CLOUD={ok:null,t:0,err:''};
+// cloud saves: a failed connection is retried later instead of switching cloud saving off for the whole session
+function dbInit(){if(dbP)return dbP;if(Date.now()-dbFail<20000)return Promise.resolve(null);
+ const p=(async()=>{try{const c=window.claude;if(!c||!c.use)return null;
  const r=await Promise.race([Promise.all([c.use('db'),c.use('user')]),new Promise(z=>setTimeout(()=>z(null),10000))]);if(!r||!r[0]||!r[1])return null;
- const uid=await r[1].id();return uid?{db:r[0],uid}:null}catch(e){return null}})())}
+ const uid=await r[1].id();return uid?{db:r[0],uid}:null}catch(e){return null}})();dbP=p;p.then(h=>{if(!h){dbP=null;dbFail=Date.now()}});return p}
+async function cloudSave(n,js,saved){const h=await dbInit();if(!h){CLOUD={ok:null,t:Date.now(),err:window.claude?'not connected':'none'};return CLOUD}
+ try{await Promise.race([h.db.doc(slotPath(h,n)).set({json:js,saved}),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),15000))]);CLOUD={ok:true,t:Date.now(),err:''}}
+ catch(e){CLOUD={ok:false,t:Date.now(),err:String(e&&e.message||e).slice(0,140)};console.warn('Cloud save failed',e)}return CLOUD}
+let SAVEP=null;function flushSave(){if(!SAVEP)return;clearTimeout(saveT);const a=SAVEP;SAVEP=null;cloudSave(a.n,a.js,a.saved).then(r=>{if(r.ok===false)setTimeout(()=>{if(!SAVEP&&CS&&SLOT===a.n)cloudSave(a.n,JSON.stringify(CS),CS.saved)},5000)})}
+addEventListener('pagehide',flushSave);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave()});
 const slotPath=(h,n)=>`data/users/${h.uid}/frl_slot${n}`;
 function csave(){if(!RXW&&typeof rxWarm==='function')RXW=setTimeout(rxWarm,1500);if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js);saveWarn(0)}catch(e){saveWarn(1)}
- clearTimeout(saveT);saveT=setTimeout(async()=>{const h=await dbInit();if(h)try{await h.db.doc(slotPath(h,n)).set({json:js,saved:CS.saved});if(SAVEW===1)saveWarn(0)}catch(e){console.warn('Cloud save failed',e);if(SAVEW)saveWarn(2)}},400)}
+ SAVEP={n,js,saved:CS.saved};clearTimeout(saveT);saveT=setTimeout(flushSave,400)}
+// the Save button: saves right now, checks it worked, and says exactly where the save went
+async function manualSave(){if(!CS)return;const n=SLOT;$('#ivB').onclick=null;$('#ivB').innerHTML='<h3 style="margin:0">Saving…</h3>';$('#iv').classList.add('on');
+ ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),kb=Math.round(js.length/1024);let loc='',locOk=false;
+ try{localStorage.setItem('frl-slot-'+n,js);locOk=localStorage.getItem('frl-slot-'+n)===js;loc=locOk?'Saved on this device.':'This device didn’t keep the save.';if(locOk)saveWarn(0)}catch(e){loc=/quota/i.test(String(e&&e.name||e))?'This device’s storage for the game is full.':'This device won’t let the game save ('+esc(String(e&&e.message||e).slice(0,80))+').';saveWarn(1)}
+ SAVEP=null;clearTimeout(saveT);const c=await cloudSave(n,js,CS.saved);const tm=new Date(CS.saved).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ const cl=c.ok?'Saved to your Claude account, so it’s safe even if this device clears its storage.':c.ok===false?`The online backup failed (${esc(c.err)}). Your save on this device is fine${locOk?'':' only if the line above says so'}; try again in a moment.`:c.err==='none'?'Online backup isn’t available on the website, so this save only lives on this device and in this browser.':'Couldn’t reach your Claude account for the online backup. Check you’re signed in and online, then tap Save again.';
+ const ok=locOk||c.ok;
+ $('#ivB').innerHTML=`<h3 style="margin:0 0 8px">${ok?'✓ Game saved':'✗ Not saved'}</h3><p class="muted" style="margin:0 0 8px">Slot ${n} · ${tm} · ${kb} KB</p>
+ <p style="margin:0 0 6px">${locOk?'✓':'✗'} ${loc}</p><p style="margin:0 0 10px">${c.ok?'✓':c.ok===false?'✗':'–'} ${cl}</p>
+ <p class="muted" style="font-size:14px;margin:0 0 10px">For an extra backup, copy the save code and keep it somewhere safe, like your notes. You can paste it into Import a save code on the Saves screen any time.</p>
+ <div class="btns"><button class="btn" id="svOk">Done</button><button class="btn sec" id="svCode">Copy save code</button></div><textarea id="svTxt" readonly style="display:none;width:100%;height:90px;margin-top:8px;font-size:12px"></textarea>`;
+ $('#svOk').onclick=()=>$('#iv').classList.remove('on');$('#svCode').onclick=async e=>{try{await navigator.clipboard.writeText(js);e.target.textContent='Copied'}catch(err){const t=$('#svTxt');t.style.display='block';t.value=js;t.select();e.target.textContent='Copy it from the box below'}};
+ const b=$('#hubSave');if(b&&ok){b.textContent='Saved ✓';setTimeout(()=>{if(b.isConnected)b.textContent='Save'},2500)}}
 var NSLOT=10;
 // a banner when progress can't be saved, so it never rolls back without warning
 let SAVEW=0;function saveWarn(k){SAVEW=k;let el=document.getElementById('saveWarn');if(!k){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='saveWarn';el.setAttribute('role','alert');el.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7a1020;color:#fff;border:1px solid #ff2b3f;border-radius:10px;padding:10px 12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.5)';document.body.appendChild(el)}
- el.innerHTML=`<b>Your progress isn’t being saved.</b> This device’s storage for the game is full. Delete old saves you don’t need from the save slots, then keep playing. <button class="lk" style="color:#fff;text-decoration:underline;margin-left:6px" onclick="this.parentNode.remove()">Hide</button>`}
+ el.innerHTML=`<b>Your progress isn’t being saved on this device.</b> Its storage for the game is full. Tap Save to check whether the online backup worked, or delete old saves you don’t need from the save slots. <button class="lk" style="color:#fff;text-decoration:underline;margin-left:6px" onclick="this.parentNode.remove()">Hide</button>`}
 async function loadSlots(){const h=await dbInit();
  const out=await Promise.all(Array.from({length:NSLOT},async(_,k)=>{const n=k+1;let a=null,b=null;try{a=JSON.parse(localStorage.getItem('frl-slot-'+n)||'null')}catch(e){}
   if(h)try{const s=await Promise.race([h.db.doc(slotPath(h,n)).get(),new Promise(z=>setTimeout(()=>z(null),8000))]);if(s&&s.exists)b=JSON.parse(s.data().json)}catch(e){}
@@ -3804,7 +3824,7 @@ $('#hsB').addEventListener('click',e=>{const hd=e.target.closest('[data-hd]');if
  else if(a==='qd')startRace({career:1,mode:'quali',circ:HS.round,laps:3,wx:hsWx(),diff:HS.diff,sc:H[HS.y].sc,entries:[Object.assign(me,{comp:hsWx()==='wet'?'W':'S'})],onDone:r=>hsQuali(r.best)});
  else if(a==='rs'){b.textContent='Simulating…';setTimeout(()=>{const r=SIM.create({T:getT(HS.round),laps:HS.laps,weather:HS.wx,diff:HS.diff,entries:hsEntries().map(x=>Object.assign(x,{player:false}))});SIM.run(r,1/30,5000);hsAfter({order:r.order.map(c=>[c.code,c.team,c.dnf?1:0])})},30)}
  else if(a==='rd')startRace({career:1,mode:'race',circ:HS.round,laps:HS.laps,wx:HS.wx,diff:HS.diff,sc:H[HS.y].sc,entries:hsEntries(),note:HSNOTE,onDone:hsAfter})});
-$('#hsDiff').onclick=()=>{if(HS)dfPick(HS,hsSave)};$('#hubDiff').onclick=()=>{if(CS)dfPick(CS,csave)};
+$('#hsDiff').onclick=()=>{if(HS)dfPick(HS,hsSave)};$('#hubDiff').onclick=()=>{if(CS)dfPick(CS,csave)};$('#hubSave').onclick=manualSave;$('#offSave').onclick=manualSave;
 $('#hsBack').onclick=()=>{go('hist');renderHist()};
 $('#hBody').addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;const m=b.dataset.hm;if(m==='cont')openHS();else hsSetup(m,hy)});
 function renderAlt(){$('#hBody').innerHTML=`<p class="story">Alternate timelines you’ve completed. They are stored separately and never change the official 2007–2015 records.</p><div class="grid2">${ALT.length?ALT.map(a=>`<div class="card"><h3>${a.y} · alternate</h3><p style="margin:4px 0">Champion <b>${esc(nm(a.d[0][0]))}</b> (${a.d[0][a.d[0].length-1]} pts) · constructors <b>${esc(TEAMS[a.t[0][0]].n)}</b></p><p class="muted" style="margin:4px 0">You raced as ${esc(nm(a.drv))} and finished ${a.pos}${['st','nd','rd'][a.pos-1]||'th'}. Real champion: ${esc(nm(H[a.y].d[0][0]))}.</p>${listRows(a.d)}</div>`).join(''):'<p class="muted">No alternate seasons completed yet. Pick a season and choose Alternate History.</p>'}</div>`}
@@ -4410,6 +4430,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:49,d:'December 22, 2026',t:'Save button',items:['Career, manager and league owner saves now have a Save button at the top. It saves straight away and tells you exactly where the save went: on this device, to your Claude account, or both. It also lets you copy a save code as an extra backup.','Autosave is more reliable: the online backup now retries if the connection drops, and finishes saving when you switch away from the app.']},
 {id:48,d:'December 21, 2026',t:'Change difficulty mid-save',items:['Career, manager, league owner and history season saves now have a Difficulty button at the top. Change it any time; it applies from the next session.']},
 {id:47,d:'December 21, 2026',t:'Title celebrations in Reels',items:['Every championship celebration now shows up in Reels too, so you can watch the donuts, burnouts, fireworks and team photos again and like them to keep them.']},
 {id:46,d:'December 21, 2026',t:'Save fix',items:['Fixed saves going back to an earlier round. Saved replays were filling the device’s storage, so career saves silently stopped. Replays now use separate, much bigger storage, and existing ones are moved there automatically.','If the game ever can’t save, a red warning now appears at the top of the screen straight away.']},
