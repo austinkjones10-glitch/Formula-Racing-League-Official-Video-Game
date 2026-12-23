@@ -1737,11 +1737,31 @@ function dbInit(){if(dbP)return dbP;if(Date.now()-dbFail<20000)return Promise.re
  const r=await Promise.race([Promise.all([c.use('db'),c.use('user')]),new Promise(z=>setTimeout(()=>z(null),10000))]);if(!r||!r[0]||!r[1])return null;
  const uid=await r[1].id();return uid?{db:r[0],uid}:null}catch(e){return null}})();dbP=p;p.then(h=>{if(!h){dbP=null;dbFail=Date.now()}});return p}
 async function cloudSave(n,js,saved){const h=await dbInit();if(!h){CLOUD={ok:null,t:Date.now(),err:window.claude?'not connected':'none'};return CLOUD}
- try{await Promise.race([h.db.doc(slotPath(h,n)).set({json:js,saved}),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),15000))]);CLOUD={ok:true,t:Date.now(),err:''}}
- catch(e){CLOUD={ok:false,t:Date.now(),err:String(e&&e.message||e).slice(0,140)};console.warn('Cloud save failed',e)}return CLOUD}
+ try{await Promise.race([cloudPutBig(h,slotPath(h,n),js,{saved}),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),30000))]);CLOUD={ok:true,t:Date.now(),err:''}}
+ catch(e){CLOUD={ok:false,t:Date.now(),err:String(e&&(e.code?e.code+': '+e.message:e.message)||e).slice(0,140)};console.warn('Cloud save failed',e)}return CLOUD}
 let SAVEP=null;function flushSave(){if(!SAVEP)return;clearTimeout(saveT);const a=SAVEP;SAVEP=null;cloudSave(a.n,a.js,a.saved).then(r=>{if(r.ok===false)setTimeout(()=>{if(!SAVEP&&CS&&SLOT===a.n)cloudSave(a.n,JSON.stringify(CS),CS.saved)},5000)})}
 addEventListener('pagehide',flushSave);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave()});
 const slotPath=(h,n)=>`data/users/${h.uid}/frl_slot${n}`;
+// Online saves: each document in the store is limited to 256 KB, and long careers grow past that, so saves are
+// compressed and, if still big, split across several documents. The small main document is written last and
+// says which pieces belong to it, so a half-finished save never replaces a good one.
+const CHUNK=180000;
+function b64e(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function b64d(str){const b=atob(str),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function zipStr(str){try{if(window.CompressionStream){const buf=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();return 'z:'+b64e(buf)}}catch(e){}return 'p:'+str}
+async function unzipStr(z){if(z.startsWith('p:'))return z.slice(2);const st=new Blob([b64d(z.slice(2))]).stream().pipeThrough(new DecompressionStream('gzip'));return await new Response(st).text()}
+const BIGPREV={};
+async function cloudPutBig(h,path,str,extra){const z=await zipStr(str),parts=[];for(let i=0;i<z.length;i+=CHUNK)parts.push(z.slice(i,i+CHUNK));
+ let prev=BIGPREV[path];if(prev===undefined){try{const s0=await h.db.doc(path).get();prev=s0&&s0.exists?s0.data():null}catch(e){prev=null}}
+ const gen=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ for(let i=0;i<parts.length;i++)await h.db.doc(`${path}_${gen}_${i}`).set({d:parts[i]});
+ const main=Object.assign({v:2,gen,n:parts.length},extra||{});await h.db.doc(path).set(main);BIGPREV[path]=main;
+ if(prev&&prev.v===2&&prev.gen&&prev.gen!==gen)for(let i=0;i<(prev.n||0);i++)h.db.doc(`${path}_${prev.gen}_${i}`).delete().catch(()=>{})}
+async function cloudGetBig(h,path){const s=await h.db.doc(path).get();if(!s||!s.exists)return null;const d=s.data();BIGPREV[path]=d;if(typeof d.json==='string')return d.json;
+ if(d.v!==2)return null;const parts=await Promise.all(Array.from({length:d.n},(_,i)=>h.db.doc(`${path}_${d.gen}_${i}`).get()));if(parts.some(x=>!x||!x.exists))return null;
+ return await unzipStr(parts.map(x=>x.data().d).join(''))}
+async function cloudDelBig(h,path){try{const s=await h.db.doc(path).get();const d=s&&s.exists?s.data():null;if(d&&d.v===2)for(let i=0;i<d.n;i++)await h.db.doc(`${path}_${d.gen}_${i}`).delete().catch(()=>{})}catch(e){}delete BIGPREV[path];await h.db.doc(path).delete()}
+
 function csave(){if(!RXW&&typeof rxWarm==='function')RXW=setTimeout(rxWarm,1500);if(!CS)return;ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),n=SLOT;try{localStorage.setItem('frl-slot-'+n,js);saveWarn(0)}catch(e){saveWarn(1)}
  SAVEP={n,js,saved:CS.saved};clearTimeout(saveT);saveT=setTimeout(flushSave,400)}
 // the Save button: saves right now, checks it worked, and says exactly where the save went
@@ -1749,7 +1769,7 @@ async function manualSave(){if(!CS)return;const n=SLOT;$('#ivB').onclick=null;$(
  ensureNums();CS.saved=Date.now();const js=JSON.stringify(CS),kb=Math.round(js.length/1024);let loc='',locOk=false;
  try{localStorage.setItem('frl-slot-'+n,js);locOk=localStorage.getItem('frl-slot-'+n)===js;loc=locOk?'Saved on this device.':'This device didn’t keep the save.';if(locOk)saveWarn(0)}catch(e){loc=/quota/i.test(String(e&&e.name||e))?'This device’s storage for the game is full.':'This device won’t let the game save ('+esc(String(e&&e.message||e).slice(0,80))+').';saveWarn(1)}
  SAVEP=null;clearTimeout(saveT);const c=await cloudSave(n,js,CS.saved);const tm=new Date(CS.saved).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
- const cl=c.ok?'Saved to your Claude account, so it’s safe even if this device clears its storage.':c.ok===false?`The online backup failed (${esc(c.err)}). Your save on this device is fine${locOk?'':' only if the line above says so'}; try again in a moment.`:c.err==='none'?'Online backup isn’t available on the website, so this save only lives on this device and in this browser.':'Couldn’t reach your Claude account for the online backup. Check you’re signed in and online, then tap Save again.';
+ const cl=c.ok?`Saved to your Claude account (${Math.round(js.length/1024)} KB, compressed for the online backup), so it’s safe even if this device clears its storage.`:c.ok===false?`The online backup failed (${esc(c.err)}). Your save on this device is fine${locOk?'':' only if the line above says so'}; try again in a moment.`:c.err==='none'?'Online backup isn’t available on the website, so this save only lives on this device and in this browser.':'Couldn’t reach your Claude account for the online backup. Check you’re signed in and online, then tap Save again.';
  const ok=locOk||c.ok;
  $('#ivB').innerHTML=`<h3 style="margin:0 0 8px">${ok?'✓ Game saved':'✗ Not saved'}</h3><p class="muted" style="margin:0 0 8px">Slot ${n} · ${tm} · ${kb} KB</p>
  <p style="margin:0 0 6px">${locOk?'✓':'✗'} ${loc}</p><p style="margin:0 0 10px">${c.ok?'✓':c.ok===false?'✗':'–'} ${cl}</p>
@@ -1764,10 +1784,10 @@ let SAVEW=0;function saveWarn(k){SAVEW=k;let el=document.getElementById('saveWar
  el.innerHTML=`<b>Your progress isn’t being saved on this device.</b> Its storage for the game is full. Tap Save to check whether the online backup worked, or delete old saves you don’t need from the save slots. <button class="lk" style="color:#fff;text-decoration:underline;margin-left:6px" onclick="this.parentNode.remove()">Hide</button>`}
 async function loadSlots(){const h=await dbInit();
  const out=await Promise.all(Array.from({length:NSLOT},async(_,k)=>{const n=k+1;let a=null,b=null;try{a=JSON.parse(localStorage.getItem('frl-slot-'+n)||'null')}catch(e){}
-  if(h)try{const s=await Promise.race([h.db.doc(slotPath(h,n)).get(),new Promise(z=>setTimeout(()=>z(null),8000))]);if(s&&s.exists)b=JSON.parse(s.data().json)}catch(e){}
+  if(h)try{const t=await Promise.race([cloudGetBig(h,slotPath(h,n)),new Promise(z=>setTimeout(()=>z(null),15000))]);if(t)b=JSON.parse(t)}catch(e){}
   return a&&b?(a.saved>=b.saved?a:b):(a||b)}));
  return {slots:out,cloud:!!h}}
-async function delSlot(n){try{localStorage.removeItem('frl-slot-'+n)}catch(e){}const h=await dbInit();if(h)try{await h.db.doc(slotPath(h,n)).delete()}catch(e){}}
+async function delSlot(n){try{localStorage.removeItem('frl-slot-'+n)}catch(e){}const h=await dbInit();if(h)try{await cloudDelBig(h,slotPath(h,n))}catch(e){}}
 dbInit();
 async function openCareer(){go('car');$('#carB').innerHTML='<p class="muted">Loading your saves…</p>';const r=await loadSlots();SLOTS=r.slots;renderSlots(r.cloud)}
 function slotDesc(s){if(s.mode==='own')return {t:'League owner · '+s.owner.n,d:s.over?'Sold':`${s.season} · ${s.off?'Offseason':'Round '+Math.min(10,s.round+1)+' of 10'}`};if(s.mode==='mgr'){const n=(s.tname&&s.tname[s.my])||(s.my==='CUS'?s.custom.n:TEAMS[s.my].n);return {t:'Manager · '+n,d:s.sacked?'Ended':`${s.season} · ${s.off?'Offseason':'Round '+Math.min(10,s.round+1)+' of 10'}`}}
@@ -3260,8 +3280,8 @@ $('#offB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 // ---------- legends: every career you've finished ----------
 const LEGK='frl-legacy';
 function legLocal(){try{return JSON.parse(localStorage.getItem(LEGK)||'[]')}catch(e){return []}}
-async function legLoad(){let L=legLocal();const h=await dbInit();if(h)try{const s=await h.db.doc(`data/users/${h.uid}/frl_legacy`).get();if(s&&s.exists){const C=JSON.parse(s.data().json||'[]'),m={};for(const x of L.concat(C))if(!m[x.id]||(x.at||0)>(m[x.id].at||0))m[x.id]=x;L=Object.values(m)}}catch(e){}return L}
-async function legSave(L){try{localStorage.setItem(LEGK,JSON.stringify(L))}catch(e){}const h=await dbInit();if(h)try{await h.db.doc(`data/users/${h.uid}/frl_legacy`).set({json:JSON.stringify(L)})}catch(e){}}
+async function legLoad(){let L=legLocal();const h=await dbInit();if(h)try{const t=await cloudGetBig(h,`data/users/${h.uid}/frl_legacy`);if(t){const C=JSON.parse(t||'[]'),m={};for(const x of L.concat(C))if(!m[x.id]||(x.at||0)>(m[x.id].at||0))m[x.id]=x;L=Object.values(m)}}catch(e){}return L}
+async function legSave(L){try{localStorage.setItem(LEGK,JSON.stringify(L))}catch(e){}const h=await dbInit();if(h)try{await cloudPutBig(h,`data/users/${h.uid}/frl_legacy`,JSON.stringify(L))}catch(e){}}
 function legPut(x){x.at=Date.now();const L=legLocal().filter(y=>y.id!==x.id);L.unshift(x);legSave(L);legLoad().then(C=>{if(!C.some(y=>y.id===x.id))C.unshift(x);else C=C.map(y=>y.id===x.id?x:y);legSave(C)})}
 function legDriver(p){if(!p)return;const h=(p.hist||[]).map(x=>({y:x.y,s:x.s,t:tn(x.t)||'',p:x.p,pts:x.pts})),y0=h.length?h[0].y:CS.season;let hof=false;try{hof=hofScore(careerTot(p.id))>=40}catch(e){}
  legPut({id:`d-${SLOT}-${p.id}-${y0}`,kind:'driver',n:p.n,nat:p.nat,from:y0,to:CS.season,age:p.age,st:p.st,jst:p.jst||null,hist:h,aw:p.aw||[],hof,av:p.av||null,team:h.length?h[h.length-1].t:''})}
@@ -3766,11 +3786,11 @@ var HS=null,ALT=[],HSET=null;
 const SCEN={2007:[['MA','The first title fight: Mateo Álvarez vs Luca Moretti'],['LM','Can Luca Moretti beat his teammate to the inaugural title?']],2008:[['LM','Can Luca Moretti win his dominant 2008 title again?']],2009:[['LM','Can Moretti defend by a point again?'],['ES','Can Erik Svensson turn one point into a title?']],2010:[['YN','Can Yuki Nakamura win the closest championship again?'],['LM','Can Moretti find the point he was missing?'],['ES','Can Svensson break the tie at 98?']],2011:[['ES','Can Erik Svensson win the 2011 title again?']],2012:[['LM','Moretti vs O’Connor: can Luca hold on?'],['LO','Can Liam O’Connor overturn a two-point defeat?']],2013:[['LO','Can Liam O’Connor win the 2013 championship?']],2014:[['OH','The one-point title: can Oliver Hughes do it again?'],['LO','Can O’Connor defend his title this time?']],2015:[['OH','Can Oliver Hughes defend his 2015 championship?'],['LO','Can Liam O’Connor dominate again?']]};
 const hsPath=(h,k)=>`data/users/${h.uid}/frl_${k}`;
 async function hsLoad(){try{HS=JSON.parse(localStorage.getItem('frl-hs')||'null');ALT=JSON.parse(localStorage.getItem('frl-alt')||'[]')}catch(e){}
- const h=await dbInit();if(h){try{const a=await h.db.doc(hsPath(h,'hs')).get();if(a&&a.exists){const v=JSON.parse(a.data().json);if(!HS||(v&&v.saved>=(HS.saved||0)))HS=v}}catch(e){}
-  try{const b=await h.db.doc(hsPath(h,'alt')).get();if(b&&b.exists){const v=JSON.parse(b.data().json);if(v.length>=ALT.length)ALT=v}}catch(e){}}
+ const h=await dbInit();if(h){try{const t=await cloudGetBig(h,hsPath(h,'hs'));if(t){const v=JSON.parse(t);if(!HS||(v&&v.saved>=(HS.saved||0)))HS=v}}catch(e){}
+  try{const t=await cloudGetBig(h,hsPath(h,'alt'));if(t){const v=JSON.parse(t);if(v.length>=ALT.length)ALT=v}}catch(e){}}
  if(screen==='hist')renderHist()}
 function hsSave(){if(HS)HS.saved=Date.now();const a=JSON.stringify(HS),b=JSON.stringify(ALT);try{localStorage.setItem('frl-hs',a);localStorage.setItem('frl-alt',b)}catch(e){}
- dbInit().then(h=>{if(!h)return;h.db.doc(hsPath(h,'hs')).set({json:a}).catch(()=>{});h.db.doc(hsPath(h,'alt')).set({json:b}).catch(()=>{})})}
+ dbInit().then(h=>{if(!h)return;cloudPutBig(h,hsPath(h,'hs'),a).catch(()=>{});cloudPutBig(h,hsPath(h,'alt'),b).catch(()=>{})})}
 hsLoad();
 function hsModes(){return `<div class="modes"><button class="btn" data-hm="auth">Authentic History</button><button class="btn sec" data-hm="alt">Alternate History</button>${HS&&!HS.done?`<button class="btn sec" data-hm="cont">Continue ${HS.y} ${HS.mode==='alt'?'alternate':'authentic'} replay</button>`:''}</div>
  <p class="note" style="margin-top:-8px">Authentic History: race the season as one of its drivers. The real results stay exactly as they were and you’re scored against them. Alternate History: the season is raced again and the new results form a separate timeline. The official records never change.</p>`}
@@ -4430,6 +4450,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:50,d:'December 22, 2026',t:'Saving fixed properly',items:['Found the real cause of lost progress: the online backup only holds 256 KB per save, and long careers grew past that, so the online backup stopped saving without telling you. The Claude app can clear the game’s storage on your device, so the next time it opened, the game loaded the last online save that still fit.','Saves are now compressed and split into pieces, so careers of any length save online. The Save button tells you if anything ever fails.']},
 {id:49,d:'December 22, 2026',t:'Save button',items:['Career, manager and league owner saves now have a Save button at the top. It saves straight away and tells you exactly where the save went: on this device, to your Claude account, or both. It also lets you copy a save code as an extra backup.','Autosave is more reliable: the online backup now retries if the connection drops, and finishes saving when you switch away from the app.']},
 {id:48,d:'December 21, 2026',t:'Change difficulty mid-save',items:['Career, manager, league owner and history season saves now have a Difficulty button at the top. Change it any time; it applies from the next session.']},
 {id:47,d:'December 21, 2026',t:'Title celebrations in Reels',items:['Every championship celebration now shows up in Reels too, so you can watch the donuts, burnouts, fireworks and team photos again and like them to keep them.']},
