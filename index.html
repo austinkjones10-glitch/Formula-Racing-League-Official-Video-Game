@@ -1877,9 +1877,9 @@ function renderHub(){dfSync();const p=me(),T=TEAMS[p.team],sd=standings(p.ser),p
 function rowsD(list,hl){const cw=CS.cl?Object.entries(CS.cl).filter(([k])=>k.startsWith(CS.season)&&k.endsWith('d')).map(x=>x[1]):[];return list.map(([id,v],i)=>{const d=CS.drv[id];return `<div class="row" ${hl&&id===hl?'style="background:rgba(255,43,63,.16)"':''}><span class="p">${i+1}</span><span class="nm">${pl((id))}${i===0&&cw.includes(id)?' <b style="color:var(--warn);font-size:12px">🏆 CHAMPION</b>':''}<small>${esc(d&&TEAMS[d.team]?tn(d.team):d&&d.ser==='RET'?'Retired':'')}</small></span><span class="v">${v}</span></div>`}).join('')}
 // ---------- league history inside a save: seasons, junior series, all-time drivers, teams, records ----------
 let LHT='seas';
-const LHTABS=[['seas','Seasons'],['jr','F2 & FDL'],['drv','All-time drivers'],['team','Teams'],['rec','Records']];
+const LHTABS=[['seas','Seasons'],['trk','Tracks'],['jr','F2 & FDL'],['drv','All-time drivers'],['team','Teams'],['rec','Records']];
 function leagueHist(){const tabs=`<div class="tabs" style="margin-bottom:12px">${LHTABS.map(([k,t])=>`<button class="${k===LHT?'on':''}" data-lht="${k}">${t}</button>`).join('')}</div>`;
- let b='';try{b=LHT==='jr'?lhJr():LHT==='drv'?lhDrv():LHT==='team'?lhTeam():LHT==='rec'?lhRec():lhSeas()}catch(e){console.warn(e);b='<p class="muted">Couldn’t build this page.</p>'}return tabs+b}
+ let b='';try{b=LHT==='trk'?lhTrk():LHT==='jr'?lhJr():LHT==='drv'?lhDrv():LHT==='team'?lhTeam():LHT==='rec'?lhRec():lhSeas()}catch(e){console.warn(e);b='<p class="muted">Couldn’t build this page.</p>'}return tabs+b}
 const lhTnm=c=>c==='CAB'?'Cheese and Brawn':c?tn(c):'',lhSw=c=>`<span class="sw" style="background:${(TEAMS[c==='CAB'?'MON':c]||{}).c1||(c?tcol(c):'#888')}"></span>`;
 const lhOffTo=()=>CS&&CS.hy?CS.hy-1:2015,lhOffNote=()=>CS&&CS.hy?(CS.hy>2007?`official record 2007–${CS.hy-1}`:'no official seasons before this save'):'official record 2007–2015';
 function lhTbl(rows,f,v,n){return rows.slice(0,n||10).map((r,i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${f(r)}</span><span class="v">${v?v(r):r[1]}</span></div>`).join('')||'<p class="muted">Nothing yet.</p>'}
@@ -1907,6 +1907,20 @@ function lhSeas(){
    `${Y.story?`<p class="muted" style="font-size:14px;margin:0 0 8px">${esc(Y.story)}</p>`:''}<h4>Drivers</h4>${tbl(D.map(x=>[x[0],x[2],x[1]]),x=>`${pl(x[0])}<small>${esc(lhTnm(x[2]))}${W[x[0]]?` · ${W[x[0]]} win${W[x[0]]>1?'s':''}`:''}${Pd[x[0]]?` · ${Pd[x[0]]} podium${Pd[x[0]]>1?'s':''}`:''}</small>`)}<h4 style="margin-top:10px">Constructors</h4>${tbl(T,x=>lhTN(x[0]))}`)}
  return h}
 function lhRc(res){return (res||[]).map((rr,i)=>{if(!rr)return null;const ok=rr.o.filter(x=>!x[2]);return ok[0]?[i,ok[0][0],ok[1]&&ok[1][0],ok[2]&&ok[2][0],rr.pole||null,rr.fl||null,ok[0][1]]:null})}
+// track history: every FRL winner at every circuit, official record plus the seasons of this save
+const CFLAG=['🇦🇺','🇯🇵','🇪🇸','🇲🇨','🇬🇧','🇮🇹','🇧🇪','🇺🇸','🇧🇷','🇦🇪'];
+function lhTrk(){const lim=CS&&CS.hy?CS.hy:9999,W=CIRC.map(()=>[]);
+ for(const y of Object.keys(WIN).map(Number).filter(y=>y<lim&&H[y]))(Array.isArray(WIN[y])?WIN[y]:String(WIN[y]).split(' ')).forEach((id,ci)=>{const t=(H[y].d.find(x=>x[0]===id)||[])[1];W[ci].push({y,id,t,off:1})});
+ for(const r of CS.past||[]){const rc=r.rc&&r.rc.FRL;if(rc)rc.forEach(x=>{if(x)W[x[0]].push({y:r.y,id:x[1],t:x[6]})})}
+ const cur=CS.res&&CS.res.FRL&&!(CS.past||[]).some(r=>r.y===CS.season);if(cur)lhRc(CS.res.FRL).forEach(x=>{if(x)W[x[0]].push({y:CS.season,id:x[1],t:x[6]})});
+ const gap=(CS.past||[]).some(r=>r.FRL&&!(r.rc&&r.rc.FRL));
+ let h=`<p class="note">Every Formula Racing League winner at every circuit: the ${lhOffNote()}, plus the races in this save. Tap a circuit for the full list.</p>${gap?'<p class="muted" style="font-size:13px;margin:-4px 0 10px">Seasons this save finished before race-by-race results were kept aren’t included here.</p>':''}`;
+ CIRC.forEach(([c,co],ci)=>{const L=W[ci].sort((a,b)=>b.y-a.y),m={};for(const x of L){(m[x.id]=m[x.id]||[]).push(x.y)}
+  const rk=Object.entries(m).sort((a,b)=>b[1].length-a[1].length||Math.min(...a[1])-Math.min(...b[1])),top=rk[0];
+  h+=`<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;min-height:44px"><span style="font-size:22px">${CFLAG[ci]}</span><div style="min-width:0"><h3 style="margin:0">${esc(c)}</h3><span class="muted" style="font-size:13px">${esc(co)}${top?` · most wins: ${esc(nmC(top[0]))} (${top[1].length})`:''}</span></div><span class="muted" style="margin-left:auto;font-size:13px">${L.length} race${L.length===1?'':'s'}</span></summary>
+  <h4 style="margin:10px 0 4px">Most wins</h4>${rk.map(([id,ys],i)=>`<div class="row"><span class="p">${i+1}</span><span class="nm">${pl(id)}<small>${ys.slice().sort((a,b)=>a-b).join(', ')}</small></span><span class="v">${ys.length}</span></div>`).join('')||'<p class="muted">No races yet.</p>'}
+  <h4 style="margin:12px 0 4px">Winners by year</h4>${L.map(x=>`<div class="row"><span class="p">🏁</span><span class="nm">${pl(x.id)}<small>${x.t?lhTN(x.t):''}${x.off?'':' · this save'}</small></span><span class="v">${x.y}</span></div>`).join('')}</details>`});
+ return h}
 function lhJr(){let h=`<p class="note">The development ladder, newest first: F2 and FDL seasons from this save, then the official results${CS&&CS.hy?(CS.hy>2011?` up to ${CS.hy-1}`:''):' from 2011 to 2015'}. Tap a season for the full standings.</p>`;
  const box=(y,sr,tag,champ,body)=>`<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;list-style:none;display:flex;gap:12px;align-items:baseline;min-height:44px"><h3 style="margin:0">${y} ${SER[sr].n}</h3><span class="muted" style="font-size:13px">${tag}</span></summary><p style="margin:6px 0 8px">Champion: <b>${champ}</b></p>${body}</details>`;
  const years=new Set();(CS.past||[]).forEach(r=>years.add(r.y));const cur=CS.res&&['F2','FDL'].some(s=>CS.res[s]&&CS.res[s].some(Boolean))&&!(CS.past||[]).some(r=>r.y===CS.season);
@@ -4450,6 +4464,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:51,d:'December 23, 2026',t:'Track history',items:['League history has a new Tracks section: every FRL winner at every circuit since 2007, with each driver’s win count and years and the full list of winners by year, including races from your own save.']},
 {id:50,d:'December 22, 2026',t:'Saving fixed properly',items:['Found the real cause of lost progress: the online backup only holds 256 KB per save, and long careers grew past that, so the online backup stopped saving without telling you. The Claude app can clear the game’s storage on your device, so the next time it opened, the game loaded the last online save that still fit.','Saves are now compressed and split into pieces, so careers of any length save online. The Save button tells you if anything ever fails.']},
 {id:49,d:'December 22, 2026',t:'Save button',items:['Career, manager and league owner saves now have a Save button at the top. It saves straight away and tells you exactly where the save went: on this device, to your Claude account, or both. It also lets you copy a save code as an extra backup.','Autosave is more reliable: the online backup now retries if the connection drops, and finishes saving when you switch away from the app.']},
 {id:48,d:'December 21, 2026',t:'Change difficulty mid-save',items:['Career, manager, league owner and history season saves now have a Difficulty button at the top. Change it any time; it applies from the next session.']},
