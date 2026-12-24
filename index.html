@@ -710,6 +710,12 @@ function soloLap(T,e,weather,diff){const r=create({T,laps:3,weather,diff,entries
 return {COMP,DIFF,buildTrack,create,step,target,steerTo,gf,fmt,profile,run,soloLap,setStyle};
 })();
 // ==SIM-END==
+// Driver vs car balance: the driver decides about two-thirds of the pace, the car about a third.
+// Car gaps are narrowed around each series' average, and computer drivers' pace ratings count for more.
+const CARK=.55,DRVK=.0022;
+function balE(e){if(!e||e._bal)return e;const t=e.team,sc=SER.F2.teams.includes(t)?SER.F2.scale:SER.FDL.teams.includes(t)?SER.FDL.scale:1,a=.98*sc;
+ let perf=a+((e.perf||a)-a)*CARK;if(!e.player&&e.R)perf*=1+((e.R.pac||80)-80)*DRVK;return Object.assign({},e,{perf,_bal:1})}
+{const _c=SIM.create,_s=SIM.soloLap;SIM.create=o=>_c(Object.assign({},o,{entries:(o.entries||[]).map(balE)}));SIM.soloLap=(T,e,w,d)=>_s(T,balE(e),w,d)}
 
 // ===================== HELPERS & SETTINGS =====================
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1587,8 +1593,8 @@ const isMon=()=>CS&&CS.round===3&&!CS.dp;
 function entry(d,ser,bonus,comp,quali){if(!d.pnum)ensureNums();const car=CS.teams[d.team].car,n=numOf(d),mx=isMon()?monExp(d,ser)-.4:0;
  return Object.assign({code:d.id,name:d.n,tag:d.tag,label:n?String(n):d.tag,helm:d.av&&d.av.hc1,helm2:d.av&&d.av.hc2,team:d.team,perf:(.64+car*.004)*SER[ser].scale*(1+(bonus||0))*(1+mx*.035),R:{pac:quali?d.r[2]:d.r[1],ovr:d.r[0]},pers:{agg:d.r[8]/100,def:d.r[7]/100,cons:clamp(d.r[4]/100+mx*.3,.3,1),tyre:d.r[5]/100,wet:d.r[6]/100},player:!!d.player,comp:comp||'M'},teamFactors(d))}
 function quickRace(ser,wx){const ds=seriesDrivers(ser),w=wx==='wet'?.8:wx==='mixed'?.4:0;
- const mon=isMon(),me_=d=>mon?(monExp(d,ser)-.4)*16:0,q=ds.map(d=>({d,s:CS.teams[d.team].car*.55+d.r[2]*.45+me_(d)+gauss()*2})).sort((a,b)=>b.s-a.s);
- const rs=q.map((x,i)=>{const d=x.d;return {d,s:CS.teams[d.team].car*.55+d.r[0]*.45+me_(d)+(d.r[6]-75)*.12*w+(ds.length-i)*.3+gauss()*(3+(100-d.r[4])*.08)+gauss()*2.5,dnf:Math.random()<.04?1:0}}).sort((a,b)=>(a.dnf-b.dnf)||(b.s-a.s));
+ const mon=isMon(),me_=d=>mon?(monExp(d,ser)-.4)*16:0,q=ds.map(d=>({d,s:CS.teams[d.team].car*.32+d.r[2]*.68+me_(d)+gauss()*2})).sort((a,b)=>b.s-a.s);
+ const rs=q.map((x,i)=>{const d=x.d;return {d,s:CS.teams[d.team].car*.32+d.r[0]*.68+me_(d)+(d.r[6]-75)*.12*w+(ds.length-i)*.3+gauss()*(3+(100-d.r[4])*.08)+gauss()*2.5,dnf:Math.random()<.04?1:0}}).sort((a,b)=>(a.dnf-b.dnf)||(b.s-a.s));
  return {o:rs.map(x=>[x.d.id,x.d.team,x.dnf]),grid:q.map(x=>x.d.id),pole:q[0].d.id,fl:rs[rnd(Math.min(5,rs.length))].d.id,wx}}
 function standings(ser){const D={},T={},W={},PS=ptsOf(ser);
  for(const rr of CS.res[ser]){if(!rr)continue;rr.o.forEach(([id,t,dnf],i)=>{const p=dnf?0:(PS[i]||0);D[id]=(D[id]||0)+p;T[t]=(T[t]||0)+p;if(i===0&&!dnf)W[id]=(W[id]||0)+1})}
@@ -2644,7 +2650,7 @@ function simReels(ser,y,r,rr){const k=`${SLOT}|${y}|${r}|${ser}`;if(RXC[k])retur
  try{const T=getT(r),tm={};rr.o.forEach(([id,t])=>tm[id]=t);
   const ids=(rr.grid||[rr.pole].concat(rr.o.map(x=>x[0]).filter(id=>id!==rr.pole))).filter(id=>CS.drv[id]&&tm[id]&&CS.teams[tm[id]]);if(ids.length<4)return out;
   const wx=rr.wx==='wet'?'wet':'dry',ents=ids.map(id=>{const d=CS.drv[id],t0=d.team;d.team=tm[id];let e;try{e=entry(d,ser,0,wx==='wet'?'W':'M')}finally{d.team=t0}return Object.assign(e,{player:false,team:tm[id]})});
-  const race=SIM.create({T,laps:Math.max(3,CS.laps||5),weather:wx,diff:CS.diff||'normal',entries:ents}),nop=()=>({thr:0,brk:0,steer:0});
+  const race=SIM.create({T,laps:Math.max(3,CS.laps||5),weather:wx,diff:CS.diff||'n',entries:ents}),nop=()=>({thr:0,brk:0,steer:0});
   const fr=[],evs=[],last={};let nt=0,t0=null,pp={},lead=null,evn=0,steps=0;
   while(steps++<2600&&!race.over){SIM.step(race,1/30,nop);if(race.phase!=='race'){continue}if(t0==null)t0=race.t;const rt=race.t-t0;if(rt>50)break;
    if(race.t<nt)continue;nt=race.t+.1;fr.push({t:rt,p:race.cars.map(c=>[Math.round(c.x*10)/10,Math.round(c.z*10)/10,Math.round(c.h*100)/100])});
@@ -4497,6 +4503,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:54,d:'December 23, 2026',t:'Drivers matter more than cars',items:['The driver now decides about two-thirds of the pace and the car about a third, in the races you drive and watch and in simulated races. Great drivers can fight at the front in slower cars, and a fast car no longer carries an average driver.']},
 {id:53,d:'December 23, 2026',t:'Money matters, and drivers with personalities',items:['Manager mode: owners want a team that makes money. End a season in debt and there’s a good chance you’re fired, though not a certainty; the Finances tab shows the risk. Debt also wears down the board’s patience every race.','Career mode: the Life tab now tracks your money: career earnings, this season’s pay, podium bonuses, personal deals and your savings, season by season. My Legends keeps your career earnings.','Drivers now have personality traits that drive their negotiations: Loyal, Plays for a winner, Money-focused, Wants security, Wants to be number one, and Family first.','Every driver has teams they like and dislike, based on how good the car is, who their teammate would be (family, rivals, being number two), their history with the team, and the team’s reputation. Free agents are much harder to sign in manager mode unless they actually want to join your team, and the contract screen shows how they feel and why.']},
 {id:52,d:'December 23, 2026',t:'Delete legends',items:['Each legend in My Legends now has a Delete legend button. Tap it twice to remove that driver, team principal or league owner for good.']},
 {id:51,d:'December 23, 2026',t:'Track history',items:['League history has a new Tracks section: every FRL winner at every circuit since 2007, with each driver’s win count and years and the full list of winners by year, including races from your own save.']},
