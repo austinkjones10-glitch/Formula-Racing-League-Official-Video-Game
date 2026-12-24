@@ -24,6 +24,9 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 @keyframes hofGlow{50%{box-shadow:0 6px 40px rgba(212,175,55,.7)}}
 .hofN{font:800 28px Saira,sans-serif;color:#d4af37}
 @media (prefers-reduced-motion:reduce){.hofCf{display:none}.hofPl.big{animation:none}}
+#outP{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:none;flex-direction:column;align-items:center;gap:6px;background:rgba(10,12,16,.88);border:1px solid #2a2f3a;border-radius:14px;padding:12px 14px;max-width:min(560px,94vw);text-align:center;backdrop-filter:blur(6px)}
+#outP.on{display:flex}#outP .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#outP .btn{min-height:44px}#outP .wl{font:700 14px Saira,sans-serif;color:#ffd12e}
+body.cer #outP{display:none}body.watching #touch{display:none!important}
 </style></head><body>
 <canvas id="gl"></canvas>
 
@@ -1072,7 +1075,7 @@ function buildRaceScene(T,ci,w){
   G.position.set(T.x[gi],0,T.z[gi]);G.rotation.y=T.ang[gi];s.add(G)}
  {const gm=new THREE.MeshBasicMaterial({color:'#f2f2f2'});for(let k=0;k<18;k++){const back=16+k*9,i=Math.floor(((T.len-back)%T.len)/T.ds)%N,lat=k%2?-3.2:3.2,gb=new THREE.Group(),f=new THREE.Mesh(new THREE.PlaneGeometry(2.2,.18),gm);f.rotation.x=-Math.PI/2;f.position.set(0,.06,2.6);gb.add(f);for(const sx of[-1.1,1.1]){const sl=new THREE.Mesh(new THREE.PlaneGeometry(.14,1.2),gm);sl.rotation.x=-Math.PI/2;sl.position.set(sx,.06,2.1);gb.add(sl)}gb.position.set(T.x[i]+T.nx[i]*lat,0,T.z[i]+T.nz[i]*lat);gb.rotation.y=T.ang[i];s.add(gb)}}
  return s}
-function disposeRace(){document.body.classList.remove('cer');document.body.classList.remove('mgrw');annStop();$('#sndTip').classList.remove('on');try{ANN.t&&ANN.t.soundButton&&ANN.t.soundButton(null).catch(()=>{})}catch(e){}$('#ann').classList.remove('on');if(!scene)return;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of[].concat(o.material)){if(m.map)m.map.dispose();m.dispose()}}});scene=null;race=null;RS=null;stopSound()}
+function disposeRace(){document.body.classList.remove('cer');document.body.classList.remove('watching');{const o=document.getElementById('outP');if(o)o.classList.remove('on')}document.body.classList.remove('mgrw');annStop();$('#sndTip').classList.remove('on');try{ANN.t&&ANN.t.soundButton&&ANN.t.soundButton(null).catch(()=>{})}catch(e){}$('#ann').classList.remove('on');if(!scene)return;scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of[].concat(o.material)){if(m.map)m.map.dispose();m.dispose()}}});scene=null;race=null;RS=null;stopSound()}
 
 // ---------- start race ----------
 let lastCfg=null;
@@ -1271,6 +1274,34 @@ function loop(now){
   const a=t*.12;menuCam.position.set(Math.sin(a)*8.5,2.2+Math.sin(t*.3)*.6,Math.cos(a)*8.5);menuCam.lookAt(0,.4,0);
   if(screen==='menu'&&innerWidth>900){menuCam.setViewOffset(innerWidth,innerHeight,-innerWidth*.08,0,innerWidth,innerHeight)}else menuCam.clearViewOffset();
   R3.render(menuScene,menuCam)}}
+// ---------- out of the race: choose to simulate to the finish, or watch it live like a TV broadcast ----------
+const WCAMS=[['tv','TV broadcast'],['chase','Chase'],['heli','Helicopter'],['side','Trackside'],['onb','Onboard']];
+function outEl(){let el=document.getElementById('outP');if(!el){el=document.createElement('div');el.id='outP';el.className='outP';document.body.appendChild(el);
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-out]');if(!b||!RS)return;const k=b.dataset.out;
+  if(k==='sim')$('#pEnd').click();
+  else if(k==='watch'){RS.watch=1;RS.wcam='tv';RS.view=race.order.find(c=>!c.dnf&&!c.fin)||race.order[0];RS.dir={t:0,hold:0,lab:''};document.body.classList.add('watching');outUI()}
+  else if(k==='cam'){const i=WCAMS.findIndex(x=>x[0]===RS.wcam);RS.wcam=WCAMS[(i+1)%WCAMS.length][0];cam.userData.ok=0;outUI()}
+  else if(k==='next'){const L=race.order.filter(c=>!c.dnf),i=L.indexOf(RS.view);RS.view=L[(i+1)%L.length];RS.dir.hold=8;RS.dir.lab='';RS.dir.man=1;cam.userData.ok=0;outUI()}
+  else if(k==='auto'){RS.dir.man=0;RS.dir.hold=0;outUI()}})}return el}
+function outUI(){const el=outEl(),me=RS.me;if(!RS.watch){el.innerHTML=`<b>You’re out of the race</b><span class="muted">${esc(me.dnfWhy||'Retired')} · the marshals have moved your car</span><div class="btns"><button class="btn" data-out="watch">Watch the race</button><button class="btn sec" data-out="sim">Simulate to the finish</button></div>`}
+ else{const v=RS.view,cm=(WCAMS.find(x=>x[0]===RS.wcam)||WCAMS[0])[1];el.innerHTML=`<span class="wl">${RS.dir&&RS.dir.lab?esc(RS.dir.lab):`Following ${esc(v.name)} · P${v.pos}`}</span><div class="btns"><button class="btn sec" data-out="cam">📷 ${cm}</button><button class="btn sec" data-out="next">Next car</button>${RS.dir&&RS.dir.man?'<button class="btn sec" data-out="auto">Auto</button>':''}<button class="btn sec" data-out="sim">Simulate to the finish</button></div>`}
+ el.classList.add('on')}
+function outTick(dt){if(!RS||RS.cfg.spectate||RS.p2||RS.cfg.online)return;const me=RS.me;if(!me||!me.player||!me.dnf)return;const r=race;
+ if(!RS.outShown){const w=me.tow;if(!w||!(w.ph==='gone'||(w.ph==='done'&&w.t>2)))return;RS.outShown=1;outUI();document.getElementById('touch').classList.remove('on');return}
+ if(!RS.watch)return;const D=RS.dir;D.t+=dt;D.hold-=dt;
+ if(RS.view&&(RS.view.fin||RS.view.dnf)&&!D.man){D.hold=0}
+ if(D.hold<=0&&!D.man){const live=r.order.filter(c=>!c.dnf&&!c.fin);if(!live.length){RS.view=r.order[0];return}
+  // overtakes since the last look, then close battles near the front, then the leader
+  const prev=D.ord||[];let pick=null,lab='';
+  for(let i=0;i<Math.min(8,live.length);i++){const c=live[i],j=prev.indexOf(c.code);if(j>i&&j-i<=2){pick=c;lab=`OVERTAKE! ${c.name} takes P${c.pos}`;break}}
+  if(!pick)for(let i=1;i<Math.min(10,live.length);i++){const a=live[i-1],b=live[i];if(a.dist-b.dist<22&&a.dist-b.dist>0){pick=b;lab=`Battle for P${a.pos}: ${b.name} chasing ${a.name}`;break}}
+  if(!pick){pick=live[0];lab=`Leader: ${pick.name}`}
+  const sw=pick!==RS.view;RS.view=pick;D.lab=lab;D.hold=sw?7:4;D.ord=r.order.map(c=>c.code);if(sw){D.shot=(D.shot||0)+1;cam.userData.ok=0}outUI()}
+ else if(D.t>.5){D.t=0;D.ord=D.ord||r.order.map(c=>c.code)}
+ // a wall hit or retirement anywhere takes over the broadcast
+ RS.evW=RS.evW||r.ev.length;for(;RS.evW<r.ev.length;RS.evW++){const e=r.ev[RS.evW];if((e.k==='wall'||e.k==='dmgOut')&&!D.man){const c=r.cars.find(x=>x.code===e.a);if(c&&!c.player){RS.view=c;D.lab=e.k==='dmgOut'?`Trouble! ${c.name} is out`:`${c.name} hits the wall!`;D.hold=6;cam.userData.ok=0;outUI()}}}}
+function placeCamW(cm,v,dt){const p=[v.x,v.z,v.h],T=race.T;let m=RS.wcam;if(m==='tv'){const sh=(RS.dir&&RS.dir.shot||0)%3;m=sh===0?'side':sh===1?'heli':'chase'}
+ if(m==='chase')camChase(cm,p,dt);else if(m==='heli')camHeli(cm,p,dt);else if(m==='onb')camOnboard(cm,p);else camTV(cm,T,p,v.idx);cm.updateProjectionMatrix()}
 function placeCam(cm,me,dt){const r=race,dx=Math.sin(me.h),dz=Math.cos(me.h),u=cm.userData;
  if(camMode===0){tmpV.set(me.x-dx*9.5,3.3,me.z-dz*9.5);cm.position.lerp(tmpV,camMode===u.lc&&u.car===me?Math.min(1,dt*8):1);tmpL.set(me.x+dx*8,1,me.z+dz*8);cm.lookAt(tmpL);cm.fov=62+Math.min(14,me.v*.12)}
  else if(camMode===1){cm.position.set(me.x+dx*.1,1.05,me.z+dz*.1);tmpL.set(me.x+dx*30,.8,me.z+dz*30);cm.lookAt(tmpL);cm.fov=75}
@@ -1296,15 +1327,15 @@ function drawRace(dt){
  r.cars.forEach((c,i)=>{const m=RS.meshes[i];m.position.set(c.x,0,c.z);m.rotation.y=c.h;if(c.wob>0){c.wob=Math.max(0,c.wob-dt*1.6);m.rotation.z=Math.sin(r.t*28)*c.wob*.07;m.position.y=Math.abs(Math.sin(r.t*22))*c.wob*.12}else if(m.rotation.z)m.rotation.z=0;for(const w of m.wheels){w.children[0].rotation.x+=c.v*dt/.36;if(w.front)w.rotation.y=-c.steer*.35}if(m.ringM&&m.ringM.userData.c!==c.comp){m.ringM.userData.c=c.comp;m.ringM.color.set(SIM.COMP[c.comp].col)}});
  if(scene.lamps){const on=r.phase==='grid'&&!(RS.intro>0)?r.lights:0;if(scene._ln!==on){scene._ln=on;scene.lamps.forEach(([k,l])=>l.material.color.set(k<on?'#ff2020':'#2a0808'))}}
  if(RS.capT>0){RS.capT-=dt;if(RS.capT<=0)$('#ann').classList.remove('on')}
- placeCam(cam,me,dt);if(RS.p2)placeCam(cam2,RS.p2,dt);
+ try{outTick(dt)}catch(e){}const vw=RS.watch&&RS.view?RS.view:me;if(RS.watch&&RS.view)placeCamW(cam,vw,dt);else placeCam(cam,me,dt);if(RS.p2)placeCam(cam2,RS.p2,dt);
  if(RS.shake>0){const k=RS.shake*.35;cam.position.x+=(Math.random()-.5)*k;cam.position.y+=(Math.random()-.5)*k;if(RS.p2){cam2.position.x+=(Math.random()-.5)*k;cam2.position.y+=(Math.random()-.5)*k}RS.shake=Math.max(0,RS.shake-dt*2.5)}
- if(scene.sun){scene.sun.position.set(me.x+80,160,me.z+60);scene.sun.target.position.set(me.x,0,me.z)}
- rainAt(scene.rain,me,dt,r.w);if(RS.p2)rainAt(scene.rain2,RS.p2,dt,r.w);else if(scene.rain2)scene.rain2.visible=false;
- dashCar(me,'');if(RS.p2)dashCar(RS.p2,'2');
+ if(scene.sun){scene.sun.position.set(vw.x+80,160,vw.z+60);scene.sun.target.position.set(vw.x,0,vw.z)}
+ rainAt(scene.rain,vw,dt,r.w);if(RS.p2)rainAt(scene.rain2,RS.p2,dt,r.w);else if(scene.rain2)scene.rain2.visible=false;
+ dashCar(vw,'');if(RS.p2)dashCar(RS.p2,'2');
  if(audio){const f=50+((me.v%(11))/11)*40+me.v*2.2;audio.o.frequency.value=f;audio.o2.frequency.value=f*.5;audio.g.gain.value=paused?0:.025+me.thr*.03}}
 // ---------- podium ceremony ----------
 const ORD=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
-function startCer(){if(!RS||RS.cer)return;const r=race,T=r.T,N=T.N,top=r.order.filter(c=>!c.dnf&&c.fin).slice(0,3);
+function startCer(){if(!RS||RS.cer)return;document.body.classList.remove('watching');{const o=document.getElementById('outP');if(o)o.classList.remove('on')}if(RS.watch){RS.watch=0;RS.view=null}const r=race,T=r.T,N=T.N,top=r.order.filter(c=>!c.dnf&&c.fin).slice(0,3);
  if(!top.length){showResults();return}
  endIntro();setPause(false);document.body.classList.add('cer');stopSound();
  let i0=Math.floor(N*.04),side=-1;{let ok=0;for(const f of[.04,.1,.9,.2,.8,.3,.7,.5])for(const sd of[-1,1]){const ii=Math.floor(N*f);if(!ok&&boxClear(T,ii,34*sd,10,4.5,12)){i0=ii;side=sd;ok=1}}}const px=T.x[i0]+T.nx[i0]*34*side,pz=T.z[i0]+T.nz[i0]*34*side,ang=T.ang[i0];
@@ -4503,6 +4534,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
+{id:55,d:'December 24, 2026',t:'Crashed out? Watch the race',items:['When you’re out of a race, once the tow truck has moved your car you can simulate to the finish or watch the race live.','Watching works like a TV broadcast: it follows the leader and cuts to battles, overtakes and crashes, with trackside, helicopter and chase shots. You can pick a camera or follow any car yourself, and your parked car sits at the side of the track as they drive past.']},
 {id:54,d:'December 23, 2026',t:'Drivers matter more than cars',items:['The driver now decides about two-thirds of the pace and the car about a third, in the races you drive and watch and in simulated races. Great drivers can fight at the front in slower cars, and a fast car no longer carries an average driver.']},
 {id:53,d:'December 23, 2026',t:'Money matters, and drivers with personalities',items:['Manager mode: owners want a team that makes money. End a season in debt and there’s a good chance you’re fired, though not a certainty; the Finances tab shows the risk. Debt also wears down the board’s patience every race.','Career mode: the Life tab now tracks your money: career earnings, this season’s pay, podium bonuses, personal deals and your savings, season by season. My Legends keeps your career earnings.','Drivers now have personality traits that drive their negotiations: Loyal, Plays for a winner, Money-focused, Wants security, Wants to be number one, and Family first.','Every driver has teams they like and dislike, based on how good the car is, who their teammate would be (family, rivals, being number two), their history with the team, and the team’s reputation. Free agents are much harder to sign in manager mode unless they actually want to join your team, and the contract screen shows how they feel and why.']},
 {id:52,d:'December 23, 2026',t:'Delete legends',items:['Each legend in My Legends now has a Delete legend button. Tap it twice to remove that driver, team principal or league owner for good.']},
