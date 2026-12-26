@@ -299,6 +299,17 @@ body.intro #apc,body.cer #apc{display:none!important}
 #hbtn{position:absolute;right:8px;top:166px;display:flex;flex-direction:column;gap:8px}
 #hbtn button{min-width:60px;min-height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(10,12,16,.78);font:700 14px "Saira Semi Condensed",sans-serif}
 #bBox.on{background:var(--warn);color:#211800}
+#tyreP{position:absolute;right:calc(80px + env(safe-area-inset-right));top:calc(120px + env(safe-area-inset-top));display:none;flex-direction:column;gap:6px;background:rgba(10,12,16,.9);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;z-index:30;width:min(250px,62vw)}
+#tyreP.on{display:flex}
+#tyreP .th{font:700 14px 'Saira Semi Condensed',sans-serif;margin:0 0 2px}
+#tyreP .tn{font-size:12px;opacity:.75;margin:0 0 4px}
+#tyreP button{display:flex;align-items:center;gap:8px;text-align:left;min-height:42px;border-radius:8px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;padding:4px 8px;font:600 14px 'Saira Semi Condensed',sans-serif}
+#tyreP button.sel{border-color:var(--warn);background:rgba(255,200,60,.16)}
+#tyreP button.hl{outline:2px solid #fff}
+#tyreP button small{display:block;font-weight:400;font-size:11px;opacity:.75}
+#tyreP i{width:22px;height:22px;border-radius:50%;flex:none;border:5px solid;box-sizing:border-box;background:#111}
+#tyreP .tx{justify-content:center;background:transparent}
+@media (orientation:landscape) and (max-height:520px){body:not(.mp) #hbtn{top:calc(8px + env(safe-area-inset-top))!important}#tyreP{top:calc(8px + env(safe-area-inset-top));max-height:calc(100vh - 16px);overflow:auto;padding:8px}#tyreP button{min-height:36px}}
 #touch{display:none}
 #touch.on{display:block}
 #touch .tl,#touch .tr2{position:absolute;bottom:14px;display:flex;gap:12px}
@@ -392,7 +403,7 @@ body.cer #tophud,body.cer #rc,body.cer #tower,body.cer #dash,body.cer #dash2,bod
 <div id="dash2" class="hp"><div id="posb2">P1</div><div><span id="spd2">0</span><small>km/h</small></div><div id="gear2">N</div><div id="tyre2"><i id="tyI2">M</i><span id="tyW2"></span></div><div id="gaps2"></div></div><div id="split"></div>
 <div id="mctl"></div><div id="cer"><div id="cerT"></div><div id="cerRow"></div><button class="btn" id="cerGo">See full results</button></div>
 <div id="intro"><div class="ic" id="icA"></div><div class="ic" id="icB"></div><button id="iSkip">Skip intro</button></div>
-<div id="hbtn"><button id="bPause" aria-label="Pause">Pause</button><button id="bCam">Camera</button><button id="bBox">Box</button><button id="bSw">Driver</button><button id="bQ" style="display:none;background:var(--ok);color:#06210f;border-color:var(--ok)">Take time</button></div>
+<div id="tyreP" role="dialog" aria-label="Choose pit stop tyres"></div><div id="hbtn"><button id="bPause" aria-label="Pause">Pause</button><button id="bCam">Camera</button><button id="bBox">Box</button><button id="bSw">Driver</button><button id="bQ" style="display:none;background:var(--ok);color:#06210f;border-color:var(--ok)">Take time</button></div>
 <div id="touchMP"><div class="cl a"><span class="lb" style="color:#ff6b7a">P1</span><button data-key="aB">Brake</button><button data-key="aT">Gas</button><button data-key="aL" aria-label="Player 1 steer left">◀</button><button data-key="aR" aria-label="Player 1 steer right">▶</button><button data-box="0">Box</button></div><div class="cl b"><span class="lb" style="color:#5ec8ff">P2</span><button data-key="bB">Brake</button><button data-key="bT">Gas</button><button data-key="bL" aria-label="Player 2 steer left">◀</button><button data-key="bR" aria-label="Player 2 steer right">▶</button><button data-box="1">Box</button></div></div>
 <div id="touch"><div id="wheel" aria-label="Steering wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="rgba(10,12,16,.5)" stroke="rgba(255,255,255,.55)" stroke-width="8"/><path d="M8 50h28M64 50h28M50 58v34" stroke="rgba(255,255,255,.55)" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="11" fill="rgba(255,255,255,.35)"/><rect x="47" y="5" width="6" height="10" rx="2" fill="#ffc72e"/></svg></div><div class="tl"><button data-k="L" aria-label="Steer left">◀</button><button data-k="R" aria-label="Steer right">▶</button></div><div class="tr2"><button data-k="B">Brake</button><button data-k="T">Gas</button></div></div>
 </section>
@@ -1208,8 +1219,21 @@ function dashInfo(me,x){const r=race,o=r.order,mi=me.pos-1;if(!x&&!RS.p2){$('#wh
 function updBox(){if(!RS)return;const me=RS.me,b=$('#bBox');b.classList.toggle('on',me.box);b.textContent=me.box?'Box '+me.next:'Box';$('#pBox').textContent=me.box?`Cancel pit stop (${SIM.COMP[me.next].n})`:'Pit this lap — next tyre: '+SIM.COMP[me.next].n}
 function toggleBox(){toggleBoxFor(RS.me)}
 function toggleBoxFor(me){if(!me||me.inPit||me.fin)return;if(!me.box){me.next=race.w>.45?'W':(me.comp==='M'?'H':'M');me.box=true}else me.box=false;updBox()}
-$('#bBox').onclick=()=>{if(RS)toggleBox()};
-$('#pBox').onclick=()=>{if(!RS)return;const me=RS.me;if(me.box){const ks=['S','M','H','W'];me.next=ks[(ks.indexOf(me.next)+1)%4];if(me.next===me.comp)me.next=ks[(ks.indexOf(me.next)+1)%4]}else toggleBox();updBox()};
+const TYD={S:'Fastest, wears quickly',M:'Balanced pace and life',H:'Slower, lasts longest',W:'For rain: slow in the dry'};let tyHl=0;
+function tySug(me){return race.w>.45?'W':(me.comp==='M'?'H':'M')}
+function tyOpen(){if(!RS||!race)return;const me=RS.me;if(!me||me.inPit||me.fin||me.dnf)return;const P=$('#tyreP'),ks=['S','M','H','W'];tyHl=ks.indexOf(me.box?me.next:tySug(me));
+ const wet=race.w>.45?'Track is wet':race.w>.2?'Track is damp':'Track is dry';
+ P.innerHTML=`<p class="th">${me.box?'Pitting this lap':'Pit this lap for…'}</p><p class="tn">On ${SIM.COMP[me.comp].n}s, ${Math.round(me.wear*100)}% worn · ${wet}</p>`+ks.map((k,i)=>`<button data-ty="${k}" class="${me.box&&me.next===k?'sel':''}${i===tyHl?' hl':''}"><i style="border-color:${SIM.COMP[k].col}"></i><span>${SIM.COMP[k].n}${k===me.comp?' (fresh set)':''}<small>${TYD[k]}</small></span></button>`).join('')+`<button data-ty="x" class="tx">${me.box?'Cancel pit stop':'Stay out'}</button>`;
+ P.classList.add('on')}
+function tyClose(){$('#tyreP').classList.remove('on')}
+function tyPick(k){if(!RS)return;const me=RS.me;tyClose();if(!me||me.inPit||me.fin||me.dnf)return;if(k==='x')me.box=false;else{me.box=true;me.next=k}updBox()}
+function tyToggle(){if($('#tyreP').classList.contains('on'))tyClose();else tyOpen()}
+function tyMove(d){const P=$('#tyreP');if(!P.classList.contains('on'))return;const b=[...P.querySelectorAll('[data-ty]')];tyHl=(tyHl+d+b.length)%b.length;b.forEach((x,i)=>x.classList.toggle('hl',i===tyHl))}
+function tyOk(){const P=$('#tyreP');const b=[...P.querySelectorAll('[data-ty]')][tyHl];if(b)tyPick(b.dataset.ty)}
+$('#tyreP').onclick=e=>{const b=e.target.closest('[data-ty]');if(b)tyPick(b.dataset.ty)};
+setInterval(()=>{const P=$('#tyreP');if(P.classList.contains('on')&&(!RS||!RS.me||RS.me.inPit||RS.me.fin||RS.me.dnf))tyClose()},300);
+$('#bBox').onclick=()=>{if(RS)tyToggle()};
+$('#pBox').onclick=()=>{if(!RS)return;const me=RS.me;if(me.box){const ks=['S','M','H','W'];me.next=ks[(ks.indexOf(me.next)+1)%4]}else toggleBox();updBox()};
 $('#tower').onclick=()=>$('#tower').classList.toggle('min');
 $('#bCam').onclick=()=>camMode=(camMode+1)%3;
 $('#bSw').onclick=()=>{if(!RS)return;const mine=RS.cfg.hl?race.cars.filter(c=>c.team===RS.cfg.hl):race.order.filter(c=>!c.dnf),i=mine.indexOf(RS.me);RS.me=mine[(i+1)%mine.length];updBox()};
@@ -1221,7 +1245,7 @@ $('#pEnd').onclick=()=>{if(!RS)return;setPause(false);if(!RS.cfg.mode||RS.cfg.mo
 function endSession(){const me=RS.me,res={best:me.best,laps:Math.max(0,me.lap),all:race.cars.map(c=>({code:c.code,best:c.best}))},cb=RS.cfg.onDone;disposeRace();cb(res)}
 function setPause(p){if(!race)return;paused=p;$('#pause').classList.toggle('on',p);if(p)updBox();if(audio)audio.g.gain.value=p?0:.05}
 // ---------- input ----------
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(screen==='race'&&RS&&RS.intro>0){RS.intro=.0001;return}if(screen==='race'){if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='escape'||k==='p')setPause(!paused);if(k==='c')camMode=(camMode+1)%3;if(RS&&RS.p2){if(k==='e')toggleBoxFor(RS.me);if(k==='enter'||k==='.')toggleBoxFor(RS.p2)}else if(k==='b')toggleBox()}keys.add(k)});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(screen==='race'&&RS&&RS.intro>0){RS.intro=.0001;return}if(screen==='race'){if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='escape'||k==='p')setPause(!paused);if(k==='c')camMode=(camMode+1)%3;if(RS&&RS.p2){if(k==='e')toggleBoxFor(RS.me);if(k==='enter'||k==='.')toggleBoxFor(RS.p2)}else if(k==='b')tyToggle();else if($('#tyreP').classList.contains('on')){const m={'1':'S','2':'M','3':'H','4':'W','0':'x'}[k];if(m)tyPick(m);if(k==='arrowup')tyMove(-1);if(k==='arrowdown')tyMove(1)}}keys.add(k)});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=>keys.clear());
 var WHEEL={a:0,held:false,pid:null,last:0};
@@ -1249,7 +1273,7 @@ function readInput(dt){
  if(document.body.classList.contains('wheel')){if(!WHEEL.held)WHEEL.a*=Math.max(0,1-dt*7);if(Math.abs(WHEEL.a)<.5&&!WHEEL.held)WHEEL.a=0;const w0=Math.max(-1,Math.min(1,WHEEL.a/180)),wt=Math.sign(w0)*Math.pow(Math.abs(w0),1.4);WHEEL.s=(WHEEL.s||0)+(wt-(WHEEL.s||0))*Math.min(1,dt*5);if(!tgt)steer=WHEEL.s;const sv=$('#wheel svg');if(sv)sv.style.transform=`rotate(${WHEEL.a}deg)`}
  const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g):null;
  if(gp){const ax=gp.axes[0]||0;if(Math.abs(ax)>.12)steer=ax;const rt=gp.buttons[7]?gp.buttons[7].value:0,lt=gp.buttons[6]?gp.buttons[6].value:0;if(rt>.05)thr=rt;if(lt>.05)brk=lt;if(gp.buttons[0]&&gp.buttons[0].pressed)thr=1;
-  const pr=i=>gp.buttons[i]&&gp.buttons[i].pressed&&!gpPrev[i];if(pr(9))setPause(!paused);if(pr(3))camMode=(camMode+1)%3;if(pr(2))toggleBox();gpPrev=gp.buttons.map(b=>b.pressed)}
+  const pr=i=>gp.buttons[i]&&gp.buttons[i].pressed&&!gpPrev[i];if(pr(9))setPause(!paused);if(pr(3))camMode=(camMode+1)%3;if(pr(2)){if($('#tyreP').classList.contains('on'))tyOk();else tyOpen()}if($('#tyreP').classList.contains('on')){if(pr(1))tyClose();if(pr(12))tyMove(-1);if(pr(13))tyMove(1)}gpPrev=gp.buttons.map(b=>b.pressed)}
  return {thr,brk,steer}}
 function assist(inp){return {thr:inp.thr,brk:inp.brk,steer:inp.steer}}
 function playerCtl(inp){return c=>assist(inp)}
@@ -4544,7 +4568,7 @@ function msgModal(f){const p=me(),isD=!ROLES_C[f]&&f!=='wj',d=isD&&CS.drv[f];let
 
 // ---------- update notes (newest first; add a new entry with a new id for each update) ----------
 const UPDATES=[
-{id:57,d:'December 25, 2026',t:'No retirements after the flag',items:['Hitting the wall after you take the chequered flag no longer counts as a retirement: your finishing position and points are kept.']},{id:56,d:'December 25, 2026',t:'Clearer view sideways',items:['With your phone sideways, the dash with your position, speed and tyres now sits small at the bottom between the controls, and commentary moves to the side, so the middle of the screen stays clear.']},
+{id:58,d:'December 25, 2026',t:'Pick your pit stop tyres',items:['Tap Box during a race to choose Soft, Medium, Hard or Wet (or a fresh set of what you are on). It shows how worn your tyres are and whether the track is wet. Tap Box again or Stay out to cancel.','Keyboard: B opens it, then 1–4 picks a tyre. Controller: X opens it, the d-pad moves, X confirms, B closes.']},{id:57,d:'December 25, 2026',t:'No retirements after the flag',items:['Hitting the wall after you take the chequered flag no longer counts as a retirement: your finishing position and points are kept.']},{id:56,d:'December 25, 2026',t:'Clearer view sideways',items:['With your phone sideways, the dash with your position, speed and tyres now sits small at the bottom between the controls, and commentary moves to the side, so the middle of the screen stays clear.']},
 {id:55,d:'December 24, 2026',t:'Crashed out? Watch the race',items:['When you’re out of a race, once the tow truck has moved your car you can simulate to the finish or watch the race live.','Watching works like a TV broadcast: it follows the leader and cuts to battles, overtakes and crashes, with trackside, helicopter and chase shots. You can pick a camera or follow any car yourself, and your parked car sits at the side of the track as they drive past.']},
 {id:54,d:'December 23, 2026',t:'Drivers matter more than cars',items:['The driver now decides about two-thirds of the pace and the car about a third, in the races you drive and watch and in simulated races. Great drivers can fight at the front in slower cars, and a fast car no longer carries an average driver.']},
 {id:53,d:'December 23, 2026',t:'Money matters, and drivers with personalities',items:['Manager mode: owners want a team that makes money. End a season in debt and there’s a good chance you’re fired, though not a certainty; the Finances tab shows the risk. Debt also wears down the board’s patience every race.','Career mode: the Life tab now tracks your money: career earnings, this season’s pay, podium bonuses, personal deals and your savings, season by season. My Legends keeps your career earnings.','Drivers now have personality traits that drive their negotiations: Loyal, Plays for a winner, Money-focused, Wants security, Wants to be number one, and Family first.','Every driver has teams they like and dislike, based on how good the car is, who their teammate would be (family, rivals, being number two), their history with the team, and the team’s reputation. Free agents are much harder to sign in manager mode unless they actually want to join your team, and the contract screen shows how they feel and why.']},
